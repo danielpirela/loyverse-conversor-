@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+.atl/
+node_modules/
+.vinxi/
+dist/
+coverage/
+supabase/.temp/

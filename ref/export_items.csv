@@ -1,0 +1,104 @@
+Handle,REF,Nombre,Categoria,Descripción,Vendido por peso,Opción 1 nombre,Opción 1 valor,Opción 2 nombre,Opción 2 valor,Opción 3 nombre,Opción 3 valor,Coste,Codigo de barras,REF del componente,Cantidad del componente,Seguir el Inventario,Disponibles para la venta [Multitienda Providencia C.A],Precio [Multitienda Providencia C.A],En inventario [Multitienda Providencia C.A],Existencias bajas [Multitienda Providencia C.A]
+aceite-don-f-900ml,10022,Aceite Don F 900ml,Víveres,,N,,,,,,,1.68,,,,Y,Y,2.35,6.000,2.000
+aceite-el-tío-900ml,10007,Aceite El Tío 900ml,Víveres,,N,,,,,,,2.41,799192505003,,,Y,Y,3.15,6.000,2.000
+aceite-la-comadre-828ml,10006,Aceite La Comadre 828ml,Víveres,,N,,,,,,,2.86,7591104000223,,,Y,Y,3.72,6.000,2.000
+adobo-la-comadre-200g,10032,Adobo La Comadre 200g,Víveres,,N,,,,,,,1.53,7591104486300,,,Y,Y,2.14,6.000,2.000
+afeitadora-dorco,10018,Afeitadora Dorco,Uso Personal,,N,,,,,,,0.12,8801038562421,,,Y,Y,0.30,30.000,5.000
+arroz-agua-blanca-900g,10090,Arroz Agua Blanca 900g,Víveres,,N,,,,,,,0.98,7591942001062,,,Y,Y,1.40,24.000,5.000
+arroz-mary-naranja-900g,10091,Arroz Mary Naranja 900g,Víveres,,N,,,,,,,0.85,7591473005362,,,Y,Y,1.20,24.000,5.000
+arroz-mary-premium-900g,10092,Arroz Mary Premium 900g,Víveres,,N,,,,,,,1.20,7591473005249,,,Y,Y,1.70,24.000,5.000
+atún-bubba-agua-170g,10035,Atún Bubba Agua 170g,Víveres,,N,,,,,,,1.21,6912290003323,,,Y,Y,1.70,6.000,2.000
+atún-catalina-175g,10029,Atún Catalina Aceite 160g,Víveres,,N,,,,,,,1.22,7866640700358,,,Y,Y,1.75,6.000,1.000
+avena-maizalito,10019,Avena Maizalito 200g,Víveres,,N,,,,,,,0.71,7592282021123,,,Y,Y,1.00,6.000,2.000
+azúcar-don-juan,10000,Azúcar Don Juan 1kg,Víveres,,N,,,,,,,1.18,7598151000039,,,Y,Y,1.55,10.000,5.000
+barra-silicon-fino-x5,10080,Barra Silicon Fino x5,Papeleria,,N,,,,,,,0.66,,,,Y,Y,1.00,10.000,3.000
+block-construcción,10062,Block Construcción,Papeleria,,N,,,,,,,1.13,,,,Y,Y,1.60,10.000,2.000
+block-de-dibujo,10064,Block De Dibujo,Papeleria,,N,,,,,,,3.00,6923807145412,,,Y,Y,4.00,5.000,1.000
+block-papel-lustrillo,10063,Block Papel Lustrillo,Papeleria,,N,,,,,,,1.13,,,,Y,Y,1.60,12.000,2.000
+block-tesis,10068,Block Tesis,Papeleria,,N,,,,,,,1.50,7702111444805,,,Y,Y,2.00,3.000,1.000
+bolígrafo-apolo-negro,10081,Bolígrafo Apolo Negro,Papeleria,,N,,,,,,,0.19,7597002248910,,,Y,Y,0.30,11.000,3.000
+bolígrafos-skole-azul,10082,Bolígrafos Skole Azul,Papeleria,,N,,,,,,,0.19,7452400902966,,,Y,Y,0.30,12.000,4.000
+borrador-pointer,10053,Borrador Pointer,Papeleria,,N,,,,,,,0.25,7453010000288,,,Y,Y,0.35,20.000,5.000
+borrador-tipo-lápiz,10059,Borrador Tipo Lápiz,Papeleria,,N,,,,,,,0.75,6971548835376,,,Y,Y,1.20,12.000,3.000
+café-jp-100g,10026,Café JP 100g,Víveres,,N,,,,,,,1.29,7595531000085,,,Y,Y,1.85,6.000,2.000
+café-sello-rojo-40g,10027,Café Sello Rojo 40g,Víveres,,N,,,,,,,0.76,7702032120345,,,Y,Y,1.10,6.000,2.000
+carpeta-marrón-(carta/oficio),10088,Carpeta Marrón (Carta/Oficio),Papeleria,,N,,,,,,,0.55,,,,Y,Y,1.00,12.000,4.000
+cartulina-doble-faz-blanca,10078,Cartulina Doble Faz Blanca,Papeleria,,N,,,,,,,0.75,,,,Y,Y,1.20,6.000,2.000
+cartulina-doble-faz-colores,10067,Cartulina Doble Faz Colores,Papeleria,,N,,,,,,,0.58,,,,Y,Y,1.00,6.000,1.000
+cartulina-sencilla,10066,Cartulina Sencilla,Papeleria,,N,,,,,,,0.50,,,,Y,Y,0.70,6.000,1.000
+cinta-plástica-pequeña,10089,Cinta Plástica Pequeña,Papeleria,,N,,,,,,,0.44,,,,Y,Y,1.00,8.000,
+cloro-1lt,10097,Cloro 1Lt,Limpieza,,N,,,,,,,0.92,,,,Y,Y,1.30,12.000,4.000
+cocacola-1.5l,10100,Cocacola 1.5L,Bebidas,,N,,,,,,,1.10,7591127123527,,,Y,Y,1.50,24.000,12.000
+cocacola-2l,10101,Cocacola 2L,Bebidas,,N,,,,,,,1.44,7591127123626,,,Y,Y,1.90,24.000,10.000
+crema-dental-alident-triple-acción,10020,Crema Dental Alident Triple Acción 100g,Uso Personal,,N,,,,,,,0.96,7597257001629,,,Y,Y,1.40,6.000,2.000
+crema-dental-alident-ultra-fresh,10021,Crema Dental Alident Ultra Fresh 100g,Uso Personal,,N,,,,,,,0.97,7597597010442,,,Y,Y,1.45,6.000,2.000
+cuaderno-marfil-cuadriculado,10071,Cuaderno MARFIL Cuadriculado,Papeleria,,N,,,,,,,1.00,7707294372990,,,Y,Y,1.50,4.000,1.000
+cuaderno-marfil-tesis/caligrafía,10070,Cuaderno MARFIL Tesis/Caligrafía,Papeleria,,N,,,,,,,1.00,7707294371795,,,Y,Y,1.50,6.000,2.000
+cuaderno-scribe-tesis,10072,Cuaderno SCRIBE tesis,Papeleria,,N,,,,,,,1.00,7707668555370,,,Y,Y,1.50,2.000,1.000
+desinfectante-fragancias-variadas,10098,Desinfectante Fragancias Variadas 1Lt,Limpieza,,N,,,,,,,0.89,,,,Y,Y,1.25,12.000,4.000
+desodorante-speed-stick-30g,10025,Desodorante Speed Stick 30g,Uso Personal,,N,,,,,,,1.03,7501033204920,,,Y,Y,2.50,6.000,2.000
+escarcha-apolo-sobres,10074,Escarcha Apolo Sobres,Papeleria,,N,,,,,,,0.08,7597688944717,,,Y,Y,0.20,20.000,5.000
+escarcha-skole,10073,Escarcha SKOLE,Papeleria,,N,,,,,,,0.25,6973583940251,,,Y,Y,0.40,6.000,2.000
+foami-escarchado,10083,Foami Escarchado,,,N,,,,,,,0.35,,,,Y,Y,0.50,20.000,4.000
+foami-liso,10069,Foami Liso,Papeleria,,N,,,,,,,0.23,https://qrco.de/bdx7Me,,,Y,Y,0.35,20.000,5.000
+globos,10086,Globos,Papeleria,,N,,,,,,,0.04,6685300350006,,,Y,Y,0.10,35.000,10.000
+harina-leudante-robin-hood-900g,10003,Harina Leudante Robin Hood 900g,Víveres,,N,,,,,,,1.01,7591104000209,,,Y,Y,1.35,10.000,5.000
+hojas-blancas,10016,Hojas Blancas,Papeleria,,N,,,,,,,0.01,7702148000043,,,Y,Y,0.02,500.000,20.000
+hojas-blancas-x10,10037,Hojas Blancas x10,Papeleria,,N,,,,,,,0.00,7702148000043,,,Y,Y,variable,0.000,
+hojas-examen,10079,Hojas Examen,Papeleria,,N,,,,,,,0.06,6860908432129,,,Y,Y,0.10,50.000,10.000
+hojilla,10017,Hojilla dorco,Uso Personal,,N,,,,,,,0.43,8801038200026,,,Y,Y,0.65,12.000,4.000
+lavaplatos,10096,Jabón Líquido Lavaplatos 1Lt,Limpieza,,N,,,,,,,1.18,,,,Y,Y,1.50,12.000,4.000
+juego-geométrico,10077,Juego Geométrico,Papeleria,,N,,,,,,,0.75,6820163185369,,,Y,Y,1.20,6.000,1.000
+lampazo,10034,Lampazo,Limpieza,,N,,,,,,,1.95,,,,Y,Y,3.00,6.000,1.000
+lápiz-pointer-grafito-hd,10051,Lápiz Pointer Grafito HD,Papeleria,,N,,,,,,,0.13,7450210023550,,,Y,Y,0.20,12.000,4.000
+lápiz-pointer-resistente,10052,Lápiz Pointer Resistente,Papeleria,,N,,,,,,,0.19,7453010005443,,,Y,Y,0.30,12.000,4.000
+marcador-grueso-permanente-apolo,10057,Marcador Grueso Permanente Apolo,Papeleria,,N,,,,,,,0.45,7597596631358,,,Y,Y,1.00,10.000,2.000
+marcadores-finos-permanentes-apolo,10056,Marcadores Finos Permanentes Apolo,Papeleria,,N,,,,,,,0.45,7597596612104,,,Y,Y,1.00,10.000,2.000
+marcadores-skoller-de-colores-finos,10076,Marcadores Skoller De Colores Finos,Papeleria,,N,,,,,,,1.50,7452401132126,,,Y,Y,2.00,2.000,0.000
+mayonesa-kraft-445g,10004,Mayonesa Kraft 445g,Víveres,,N,,,,,,,3.63,7591114040042,,,Y,Y,3.99,6.000,2.000
+mayonesa-la-americana-445,10005,Mayonesa La Americana 445g,Víveres,,N,,,,,,,2.95,7590175500120,,,Y,Y,3.50,6.000,3.000
+nestea-durazno,10009,Nestea Durazno 90g,Víveres,,N,,,,,,,1.00,7591016003671,,,Y,Y,1.75,10.000,4.000
+nestea-limón,10008,Nestea Limón 90g,Víveres,,N,,,,,,,1.00,7591016005965,,,Y,Y,1.75,10.000,4.000
+nestea-parchita,10010,Nestea Parchita 90g,Víveres,,N,,,,,,,1.00,7591016014554,,,Y,Y,1.75,4.000,2.000
+papel-bond,10065,Papel Bond,Papeleria,,N,,,,,,,0.21,,,,Y,Y,0.30,12.000,4.000
+papel-rosal-naranja-400hojas,10093,Papel Rosal Naranja 400hojas,Uso Personal,,N,,,,,,,0.50,7591098170230,,,Y,Y,0.70,16.000,4.000
+papel-rosal-rojo-180hojas,10095,Papel Rosal Rojo 180hojas,Uso Personal,,N,,,,,,,0.25,7591098000919,,,Y,Y,0.35,16.000,4.000
+papel-rosal-verde-215hojas,10094,Papel Rosal Verde 215hojas,Uso Personal,,N,,,,,,,0.28,7591098802384,,,Y,Y,0.40,16.000,4.000
+pasta-larga-mary-1kg,10001,Pasta Larga Mary 1kg,Víveres,,N,,,,,,,1.58,7597417000653,,,Y,Y,2.05,12.000,5.000
+pasta-larga-mary-500g,10002,Pasta Larga Mary 500g,Víveres,,N,,,,,,,0.82,7597417000769,,,Y,Y,1.10,12.000,5.000
+pepsi-1.5l,10102,Pepsi 1.5L,Bebidas,,N,,,,,,,0.99,7591031003250,,,Y,Y,1.30,12.000,6.000
+pincel-skole-pequeños,10050,Pincel SKOLE pequeños,Papeleria,,N,,,,,,,1.56,6989072798036,,,Y,Y,2.00,1.000,0.000
+pincel-varios,10085,Pincel Varios,Papeleria,,N,,,,,,,0.30,6901230124006,,,Y,Y,0.60,12.000,3.000
+pintura-osi-032-blanco,10045,Pintura OSI 032 Blanco,Papeleria,,N,,,,,,,1.00,7592595000884,,,Y,Y,1.50,1.000,0.000
+pintura-osi-703-rojo-navidad,10044,Pintura OSI 703 Rojo Navidad,,,N,,,,,,,1.00,7592595000594,,,Y,Y,1.50,1.000,0.000
+pintura-osi-704-naranja,10043,Pintura OSI 704 Naranja,Papeleria,,N,,,,,,,1.00,7592595000600,,,Y,Y,1.50,1.000,0.000
+pintura-osi-705-barney,10040,Pintura OSI 705 Barney,Papeleria,,N,,,,,,,1.00,7592595000617,,,Y,Y,1.50,1.000,0.000
+pintura-osi-706-rosado,10038,Pintura OSI 706 Rosado,Papeleria,,N,,,,,,,1.00,7592595000624,,,Y,Y,1.50,1.000,0.000
+pintura-osi-712-piel,10047,Pintura OSI 712 Piel,Papeleria,,N,,,,,,,1.00,7592595000686,,,Y,Y,1.50,1.000,0.000
+pintura-osi-716-azul-rey,10048,Pintura OSI 716 Azul Rey,Papeleria,,N,,,,,,,1.00,7592595000723,,,Y,Y,1.50,1.000,0.000
+pintura-osi-720-amarillo-primaril,10049,Pintura OSI 720 Amarillo Primaril,Papeleria,,N,,,,,,,1.00,7592595000761,,,Y,Y,1.50,1.000,0.000
+pintura-osi-723-verde-navidad,10046,Pintura OSI 723 Verde Navidad,Papeleria,,N,,,,,,,1.00,7592595000792,,,Y,Y,1.50,1.000,0.000
+pintura-osi-726-turquesa,10041,Pintura OSI 726 Turquesa,Papeleria,,N,,,,,,,1.00,7592595000822,,,Y,Y,1.50,1.000,0.000
+pintura-osi-728-lila,10042,Pintura OSI 728 Lila,Papeleria,,N,,,,,,,1.00,7592595000846,,,Y,Y,1.50,1.000,0.000
+pintura-osi-736-cereza,10039,Pintura OSI 736 Cereza,Papeleria,,N,,,,,,,1.00,7592595000938,,,Y,Y,1.50,1.000,0.000
+resaltadores-skole-colores-variados,10060,Resaltadores SKOLE colores variados,Papeleria,,N,,,,,,,0.38,6946823651569,,,Y,Y,0.80,12.000,4.000
+sacapuntas-pequeño,10054,Sacapuntas Pequeño,Papeleria,,N,,,,,,,0.25,6958254889152,,,Y,Y,0.50,12.000,3.000
+sacapuntas-skoller,10055,Sacapuntas Skoller,Papeleria,,N,,,,,,,0.54,7452401015061,,,Y,Y,1.00,12.000,3.000
+sal-corona,10015,Sal Corona 1kg,Víveres,,N,,,,,,,0.40,7592298000013,,,Y,Y,0.60,25.000,5.000
+salsa-soya-la-china-150ml,10030,Salsa Soya La China 150ml,Víveres,,N,,,,,,,0.00,7596470000013,,,Y,Y,variable,6.000,2.000
+sardina-aceite-60g,10033,Sardina Pacific Aceite 60g,Víveres,,N,,,,,,,0.00,7598669004574,,,Y,Y,variable,6.000,1.000
+sardina-pacific-tomate,10031,Sardina Pacific Tomate 60g,Víveres,,N,,,,,,,0.00,7598669004581,,,Y,Y,variable,6.000,1.000
+servilletas-caricias-grandes,10013,Servilletas caricias grandes,Uso Personal,,N,,,,,,,0.85,7598669003126,,,Y,Y,1.30,2.000,1.000
+servilletas-caria-de-mesa,10014,Servilletas Caricias XL,Uso Personal,,N,,,,,,,1.53,7598669004352,,,Y,Y,2.20,1.000,0.000
+servilletas-z-pequeñas,10012,Servilletas Z Pequeñas,Uso Personal,,N,,,,,,,0.72,7591098800687,,,Y,Y,1.15,2.000,1.000
+silicon-líquido-100ml,10084,Silicon Líquido 100ml,Papeleria,,N,,,,,,,1.50,6953619400232,,,Y,Y,0.06,6.000,2.000
+silicon-líquido-30ml,10061,Silicon Líquido 30ml,Papeleria,,N,,,,,,,0.75,4557152121115,,,Y,Y,1.20,6.000,1.000
+suavizante-1lt,10099,Suavizante 1Lt,Limpieza,,N,,,,,,,0.59,,,,Y,Y,1.00,12.000,
+suavizante-suavitel-180ml,10036,Suavizante Suavitel 180ml,Limpieza,,N,,,,,,,0.00,7509546676142,,,Y,Y,variable,6.000,3.000
+tripe,10023,Teipe,Ferretería,,N,,,,,,,0.52,7592043122571,,,Y,Y,0.80,6.000,1.000
+temperas-marfil,10075,Temperas Marfil,Papeleria,,N,,,,,,,1.25,7706616905618,,,Y,Y,2.00,6.000,2.000
+tijera-punta-roma,10058,Tijera Punta Roma,Papeleria,,N,,,,,,,0.42,7590260302325,,,Y,Y,0.60,12.000,4.000
+tijeras-de-figura,10087,Tijeras De Figura,Papeleria,,N,,,,,,,0.42,6908527102372,,,Y,Y,1.00,12.000,4.000
+toallas-caricias,10011,Toallas Caricias,Limpieza,,N,,,,,,,0.73,7598669003140,,,Y,Y,1.50,2.000,1.000
+vinagre-capri-500ml,10028,Vinagre Capri 500ml,Víveres,,N,,,,,,,1.08,7591151013221,,,Y,Y,1.40,6.000,2.000
+yesquero,10024,Yesquero,Uso Personal,,N,,,,,,,0.21,17597597004721,,,Y,Y,0.50,50.000,10.000
