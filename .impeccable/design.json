@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-28T00:40:01Z",
+  "title": "Design System: Exchange Control Ledger",
+  "extensions": {
+    "colorMeta": {
+      "action-blue": {
+        "role": "primary",
+        "displayName": "Action Blue",
+        "canonical": "#1457D9",
+        "tonalRamp": [
+          "#071A3D",
+          "#0B2A68",
+          "#103D9C",
+          "#1457D9",
+          "#4A7DE1",
+          "#83A6EC",
+          "#BDD0F7",
+          "#EDF3FF"
+        ]
+      },
+      "navy-ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "#122033",
+        "tonalRamp": [
+          "#0A111B",
+          "#122033",
+          "#2A394D",
+          "#435268",
+          "#657388",
+          "#919BA9",
+          "#C4CBD3",
+          "#F0F2F5"
+        ]
+      },
+      "secondary-ink": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#526072",
+        "tonalRamp": [
+          "#17202A",
+          "#2B3745",
+          "#526072",
+          "#6E7B8B",
+          "#8E99A6",
+          "#ADB5BE",
+          "#D0D5DB",
+          "#F1F3F5"
+        ]
+      },
+      "cool-paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "#F4F7F9",
+        "tonalRamp": [
+          "#172027",
+          "#303C45",
+          "#53616C",
+          "#75838E",
+          "#99A5AE",
+          "#BBC4CB",
+          "#DDE3E7",
+          "#F4F7F9"
+        ]
+      },
+      "work-surface": {
+        "role": "neutral",
+        "displayName": "Work Surface",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#242424",
+          "#454545",
+          "#666666",
+          "#888888",
+          "#AAAAAA",
+          "#CCCCCC",
+          "#E8E8E8",
+          "#FFFFFF"
+        ]
+      },
+      "ledger-rule": {
+        "role": "neutral",
+        "displayName": "Ledger Rule",
+        "canonical": "#D7DEE6",
+        "tonalRamp": [
+          "#1A2027",
+          "#36414C",
+          "#52616F",
+          "#71808E",
+          "#93A0AC",
+          "#B5BFC8",
+          "#D7DEE6",
+          "#F2F5F7"
+        ]
+      },
+      "calculated-band": {
+        "role": "secondary",
+        "displayName": "Calculated Band",
+        "canonical": "#EDF4FF",
+        "tonalRamp": [
+          "#152035",
+          "#273D63",
+          "#3E5D91",
+          "#5E7EB3",
+          "#86A2CF",
+          "#B3C6E5",
+          "#D9E5F5",
+          "#EDF4FF"
+        ]
+      },
+      "ready-green": {
+        "role": "tertiary",
+        "displayName": "Ready Green",
+        "canonical": "#155B36",
+        "tonalRamp": [
+          "#071D12",
+          "#0D3922",
+          "#155B36",
+          "#2D7B51",
+          "#559A72",
+          "#82B99A",
+          "#B8D9C5",
+          "#ECF7F0"
+        ]
+      },
+      "hold-amber": {
+        "role": "tertiary",
+        "displayName": "Hold Amber",
+        "canonical": "#7A4B00",
+        "tonalRamp": [
+          "#241500",
+          "#482B00",
+          "#7A4B00",
+          "#A66B12",
+          "#C98E3D",
+          "#E2B66F",
+          "#F3D9A8",
+          "#FFF4D8"
+        ]
+      },
+      "failure-red": {
+        "role": "tertiary",
+        "displayName": "Failure Red",
+        "canonical": "#A12720",
+        "tonalRamp": [
+          "#2D0907",
+          "#58120E",
+          "#812019",
+          "#A12720",
+          "#C4554F",
+          "#DC8883",
+          "#EEBBB8",
+          "#FDE9E8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Workspace headline",
+        "purpose": "Compact workspace identity only."
+      },
+      "title": {
+        "displayName": "Section title",
+        "purpose": "Numbered operational regions and modal title."
+      },
+      "body": {
+        "displayName": "Operational body",
+        "purpose": "Instructions, notices, and safeguards."
+      },
+      "label": {
+        "displayName": "Ledger label",
+        "purpose": "Fields, columns, stamps, and compact state framing."
+      }
+    },
+    "shadows": [
+      {
+        "name": "protected-focus",
+        "value": "0 18px 48px rgb(18 32 51 / 24%)",
+        "purpose": "Native modal only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-state",
+        "value": "150ms ease",
+        "purpose": "Hover, focus, and control-state changes."
+      },
+      {
+        "name": "loading-ledger",
+        "value": "1600ms ease-in-out",
+        "purpose": "Skeleton loading state; disabled for reduced motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "field-pair", "value": "640px" },
+      { "name": "desktop-ledger", "value": "1024px" },
+      { "name": "wide-workspace", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Committed save, import, and synchronization actions.",
+      "html": "<button class=\"ds-button-primary\">SAVE DAILY RATE</button>",
+      "css": ".ds-button-primary { min-height: 44px; border: 1px solid var(--color-action); border-radius: 4px; padding: 9px 14px; background: var(--color-action); color: #fff; font: 720 13px/1.2 'Public Sans Variable', sans-serif; transition: background-color 150ms ease, border-color 150ms ease; } .ds-button-primary:hover { background: #0f45ad; border-color: #0f45ad; } .ds-button-primary:focus-visible { outline: 3px solid var(--color-action); outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Recalculation, refresh, and cancellation actions.",
+      "html": "<button class=\"ds-button-secondary\">RECALCULATE PREVIEW</button>",
+      "css": ".ds-button-secondary { min-height: 44px; border: 1px solid #8b99a8; border-radius: 4px; padding: 9px 14px; background: #fff; color: var(--color-ink); font: 720 13px/1.2 'Public Sans Variable', sans-serif; transition: background-color 150ms ease, border-color 150ms ease; } .ds-button-secondary:hover { border-color: var(--color-ink); background: #eef2f5; } .ds-button-secondary:focus-visible { outline: 3px solid var(--color-action); outline-offset: 3px; }"
+    },
+    {
+      "name": "Ledger Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Visible-label financial and docket field.",
+      "html": "<label class=\"ds-field\"><span>BCV RATE (VES PER USD)</span><input value=\"36.250000\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; color: var(--color-muted); font: 750 11px/1.25 'Public Sans Variable', sans-serif; letter-spacing: .08em; } .ds-field input { min-height: 44px; border: 1px solid #9eabb9; border-radius: 4px; padding: 9px 10px; background: #fff; color: var(--color-ink); font-variant-numeric: tabular-nums; } .ds-field input:focus-visible { border-color: var(--color-action); outline: 3px solid #dce7ff; outline-offset: 0; }"
+    },
+    {
+      "name": "Ready Status",
+      "kind": "chip",
+      "description": "Text-backed readiness marker with a squared cue.",
+      "html": "<span class=\"ds-status-ready\">READY TO SYNC</span>",
+      "css": ".ds-status-ready { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #155b36; border-radius: 4px; padding: 4px 8px; background: #e6f3ea; color: #155b36; font: 720 11px/1.25 'Public Sans Variable', sans-serif; } .ds-status-ready::before { width: 7px; height: 7px; border: 1px solid currentColor; background: currentColor; content: ''; }"
+    },
+    {
+      "name": "Ledger Surface",
+      "kind": "card",
+      "description": "Flat ruled container for one operational region.",
+      "html": "<section class=\"ds-ledger\"><header>02 CATALOG VALUES</header><div>USD source ledger</div></section>",
+      "css": ".ds-ledger { border: 1px solid #b9c4d0; border-radius: 6px; background: #fff; color: var(--color-ink); font-family: 'Public Sans Variable', sans-serif; } .ds-ledger header { padding: 14px; border-bottom: 1px solid var(--color-rule); color: var(--color-muted); font-size: 11px; font-weight: 750; letter-spacing: .08em; } .ds-ledger div { padding: 18px; font-size: 18px; font-weight: 760; }"
+    },
+    {
+      "name": "Calculated Cell",
+      "kind": "custom",
+      "description": "Read-only VES calculation band inside the catalog ledger.",
+      "html": "<div class=\"ds-calculated\"><span>PRICE (VES)</span><strong>BS. 1,305.00</strong></div>",
+      "css": ".ds-calculated { display: grid; gap: 5px; padding: 10px; background: #edf4ff; color: var(--color-ink); font-family: 'Public Sans Variable', sans-serif; } .ds-calculated span { color: var(--color-muted); font-size: 10px; font-weight: 750; letter-spacing: .06em; } .ds-calculated strong { font-size: 13px; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Exchange Control Ledger",
+    "overview": "Exchange Control Ledger combines a dated exchange-rate docket, a ruled accounting worksheet, and a conservative POS batch-posting console. It is flat, daylight-oriented, and operationally dense: status and prerequisites carry visual weight while decoration recedes. The system replaces the former dark gradient and glass-card treatment rather than blending with it.",
+    "keyCharacteristics": [
+      "Cool paper around white ruled work surfaces.",
+      "Compact numbered sections where sequence communicates a real dependency.",
+      "Tabular financial data and squared, text-backed state markers.",
+      "Pale-blue calculated fields separated from editable source values.",
+      "Restrained motion used only for loading and control-state feedback."
+    ],
+    "rules": [
+      {
+        "name": "The Calculated Band Rule",
+        "body": "Pale blue identifies derived VES values and calculation context; it never implies that a value is editable or already synchronized.",
+        "section": "colors"
+      },
+      {
+        "name": "The Action Ratio Rule",
+        "body": "Action Blue is used for focus and the current primary action, not as ambient decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ledger Numeral Rule",
+        "body": "Dates, rates, money, progress, and counts use tabular numerals so columns and changing values remain stable.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Surface Rule",
+        "body": "Borders, column bands, and section bars establish depth before a shadow is considered.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do make prerequisites, unsaved changes, calculated values, and final outcomes distinct by wording, structure, and color.",
+      "Do preserve dense comparison on desktop and labeled comprehension on narrow screens.",
+      "Do use 120-180ms functional transitions and remove loading animation under reduced motion.",
+      "Do keep every interactive target at least 44px and every focus state persistent."
+    ],
+    "donts": [
+      "Don't use gradients, glass, glow, oversized ornamental headings, ambient animation, or generic dashboard card stacks.",
+      "Don't communicate readiness or failure by color alone.",
+      "Don't trade native semantics, visible labels, or explicit confirmation for compactness.",
+      "Don't let a calculated preview look editable or already synchronized."
+    ]
+  }
+}
