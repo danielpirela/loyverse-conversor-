@@ -6,5 +6,7 @@
 node_modules/
 .vinxi/
 dist/
+.output/
+.vercel/
 coverage/
 supabase/.temp/
