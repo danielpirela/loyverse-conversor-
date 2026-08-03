@@ -121,6 +121,7 @@ export class HttpLoyverseGateway implements LoyverseGateway {
   }
 
   private async request<T>(url: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> {
+    const token = readLoyverseToken();
     let response: Response;
 
     try {
@@ -128,7 +129,7 @@ export class HttpLoyverseGateway implements LoyverseGateway {
         ...init,
         headers: {
           accept: "application/json",
-          authorization: `Bearer ${readLoyverseToken()}`,
+          authorization: `Bearer ${token}`,
           ...init.headers,
         },
       });
