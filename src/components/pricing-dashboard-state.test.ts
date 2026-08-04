@@ -5,6 +5,7 @@ import {
   clearCategoryMarkupSaveErrors,
   getCatalogCounts,
   getCategoryMarkupNoUpdateMessage,
+  getCategoryMarkupPendingEditMessage,
   getSyncStatusMarker,
   mergeCategoryMarkupCatalogItems,
   mergeCategoryMarkupDrafts,
@@ -82,6 +83,29 @@ describe("pricing dashboard state", () => {
       "item-1": "50",
     });
     expect(clearCategoryMarkupSaveErrors({ "item-1": "Error previo" }, [updated])).toEqual({});
+  });
+
+  it("uses the final category-apply rule to block preview for pending eligible edits", () => {
+    const items = [
+      catalogItem({ id: "dirty", usdCost: 80 as unknown as string }),
+      catalogItem({ id: "locked", categoryMarkupLocked: true }),
+      catalogItem({ id: "no-cost", usdCost: null }),
+    ];
+
+    expect(
+      getCategoryMarkupPendingEditMessage(
+        items,
+        "Bebidas",
+        {
+          dirty: { usdCost: "80.00", usdPrice: "120.00" },
+          locked: { usdCost: "80.00", usdPrice: "120.00" },
+          "no-cost": { usdCost: "10.00", usdPrice: "20.00" },
+        },
+        { dirty: "20", locked: "20", "no-cost": "20" },
+      ),
+    ).toBe(
+      "Hay 1 producto(s) con ediciones manuales pendientes. Guárdelas o aplique el margen individual y vuelva a intentarlo.",
+    );
   });
 
   it("keeps distinct products and variants as separate units", () => {

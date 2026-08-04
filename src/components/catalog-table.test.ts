@@ -25,18 +25,21 @@ function catalogDraft(overrides: Partial<CatalogDraft> = {}): CatalogDraft {
   return { usdCost: "5.50", usdPrice: "9.99", ...overrides };
 }
 
-function renderCatalogTable(draft: CatalogDraft): string {
+function renderCatalogTable(
+  draft: CatalogDraft,
+  { hasSavedRate = true, isDirty = false }: { hasSavedRate?: boolean; isDirty?: boolean } = {},
+): string {
   return renderToStaticMarkup(
     createElement(CatalogTable, {
       items: [catalogItem()],
       drafts: { "item-1": draft },
       previewRate: "36.25",
-      hasSavedRate: true,
+      hasSavedRate,
       savingItemId: null,
       savingLockItemId: null,
       saveErrorsByItemId: {},
       markupPercents: {},
-      isItemDirty: () => false,
+      isItemDirty: () => isDirty,
       onDraftChange: () => {},
       onMarkupPercentChange: () => {},
       onApplyItemMarkup: () => {},
@@ -68,5 +71,46 @@ describe("CatalogTable", () => {
     const markup = renderCatalogTable(catalogDraft({ usdCost: " ", usdPrice: "" }));
 
     expect(markup).not.toContain("catalog-usd-input-wrap__suffix");
+  });
+
+  it("offers the without-cost filter with its live count", () => {
+    const markup = renderCatalogTable(catalogDraft({ usdCost: "0.00" }));
+
+    expect(markup).toContain('<option value="without-cost">Sin costo (1)</option>');
+  });
+
+  it("does not present a saved zero cost as ready to synchronize", () => {
+    const markup = renderCatalogTable(catalogDraft({ usdCost: "0.00" }));
+
+    expect(markup).toContain("Se requieren valores en USD");
+    expect(markup).not.toContain("Listo para sincronizar");
+  });
+
+  it.each([
+    ["zero", "0.00"],
+    ["missing", ""],
+  ])("prioritizes the %s USD value problem when no rate is saved", (_label, usdCost) => {
+    const markup = renderCatalogTable(catalogDraft({ usdCost }), { hasSavedRate: false });
+
+    expect(markup).toContain("Se requieren valores en USD");
+    expect(markup).not.toContain("Se requiere una tasa");
+  });
+
+  it("shows the rate requirement for a valid positive USD pair", () => {
+    const markup = renderCatalogTable(catalogDraft(), { hasSavedRate: false });
+
+    expect(markup).toContain("Se requiere una tasa");
+    expect(markup).not.toContain("Se requieren valores en USD");
+  });
+
+  it("keeps unsaved edits ahead of value and rate prerequisites", () => {
+    const markup = renderCatalogTable(catalogDraft({ usdCost: "0.00" }), {
+      hasSavedRate: false,
+      isDirty: true,
+    });
+
+    expect(markup).toContain("Cambios en USD sin guardar");
+    expect(markup).not.toContain("Se requieren valores en USD");
+    expect(markup).not.toContain("Se requiere una tasa");
   });
 });

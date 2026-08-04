@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseOptionalUsdAmount } from "../../domain/pricing/money";
 import type {
   CatalogItemView,
   CategoryMarkupBatchResult,
@@ -23,6 +24,19 @@ type ExchangeRateRow = Database["public"]["Tables"]["exchange_rates"]["Row"];
 type SyncRunRow = Database["public"]["Tables"]["sync_runs"]["Row"];
 type SyncRunItemRow = Database["public"]["Tables"]["sync_run_items"]["Row"];
 
+function normalizeDatabaseUsdAmount(value: unknown): string | null {
+  try {
+    return parseOptionalUsdAmount(value)?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const databaseUsdAmountSchema = z
+  .union([z.string(), z.number().finite()])
+  .transform(normalizeDatabaseUsdAmount)
+  .pipe(z.string());
+
 const categoryMarkupBatchSchema = z.object({
   updated_items: z.array(
     z.object({
@@ -30,8 +44,8 @@ const categoryMarkupBatchSchema = z.object({
       product_name: z.string(),
       variant_name: z.string().nullable(),
       category: z.string(),
-      usd_cost: z.string(),
-      usd_price: z.string(),
+      usd_cost: databaseUsdAmountSchema,
+      usd_price: databaseUsdAmountSchema,
       markup_percent: z.number(),
       category_markup_locked: z.boolean(),
       updated_at: z.string(),
@@ -146,8 +160,8 @@ function toCatalogItemRecord(row: CatalogItemRow): CatalogItemRecord {
     loyverseVariantId: row.loyverse_variant_id,
     productName: row.product_name,
     variantName: row.variant_name,
-    usdCost: row.usd_cost,
-    usdPrice: row.usd_price,
+    usdCost: normalizeDatabaseUsdAmount(row.usd_cost),
+    usdPrice: normalizeDatabaseUsdAmount(row.usd_price),
     markupPercent: row.markup_percent,
     categoryMarkupLocked: row.category_markup_locked,
     loyverseMetadata: row.loyverse_metadata,

@@ -1,8 +1,53 @@
+import { calculateMarginPercent, hasUsableUsdAmount } from "../domain/pricing/money";
 import type { CatalogItemView, CategoryMarkupBatchResult } from "../shared/contracts";
 
 export interface CatalogDraft {
   usdCost: string;
   usdPrice: string;
+}
+
+export function isDraftDirty(item: CatalogItemView, draft: CatalogDraft | undefined): boolean {
+  if (!draft) {
+    return false;
+  }
+
+  return (
+    String(draft.usdCost) !== String(item.usdCost ?? "") ||
+    String(draft.usdPrice) !== String(item.usdPrice ?? "")
+  );
+}
+
+export function getCatalogItemMarkupValue(item: CatalogItemView): string {
+  if (item.markupPercent !== null) {
+    return String(item.markupPercent);
+  }
+
+  if (item.usdCost === null || item.usdPrice === null) {
+    return "";
+  }
+
+  const margin = calculateMarginPercent(item.usdCost, item.usdPrice);
+  return margin === null ? "" : String(margin);
+}
+
+export function getCategoryMarkupPendingEditMessage(
+  items: readonly CatalogItemView[],
+  category: string,
+  drafts: Readonly<Record<string, CatalogDraft>>,
+  markupPercents: Readonly<Record<string, string>>,
+): string | null {
+  const pendingEditCount = items.filter(
+    (item) =>
+      item.category === category &&
+      !item.categoryMarkupLocked &&
+      hasUsableUsdAmount(item.usdCost) &&
+      (isDraftDirty(item, drafts[item.id]) ||
+        (markupPercents[item.id] ?? "") !== getCatalogItemMarkupValue(item)),
+  ).length;
+
+  return pendingEditCount > 0
+    ? `Hay ${pendingEditCount} producto(s) con ediciones manuales pendientes. Guárdelas o aplique el margen individual y vuelva a intentarlo.`
+    : null;
 }
 
 export type SyncStatusMarker = {

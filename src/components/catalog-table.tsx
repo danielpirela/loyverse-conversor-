@@ -8,6 +8,13 @@ import {
 } from "../domain/pricing/money";
 import type { CatalogItemView } from "../shared/contracts";
 import { validateUsdAmount } from "../shared/validation";
+import {
+  filterCatalogItems,
+  getCatalogFilterEmptyState,
+  getCatalogStateCounts,
+  getVisibleCatalogItems,
+  hasPositiveUsdCost,
+} from "./catalog-table-filter";
 import type { CatalogDraft } from "./pricing-dashboard-state";
 
 interface CatalogTableProps {
@@ -47,10 +54,7 @@ function getItemLabel(item: CatalogItemView): string {
 
 function isUsdPairValid(draft: CatalogDraft): boolean {
   try {
-    return (
-      parseOptionalUsdAmount(draft.usdCost) !== null &&
-      parseOptionalUsdAmount(draft.usdPrice) !== null
-    );
+    return hasPositiveUsdCost(draft.usdCost) && parseOptionalUsdAmount(draft.usdPrice) !== null;
   } catch {
     return false;
   }
@@ -61,12 +65,12 @@ function getReadiness(draft: CatalogDraft, hasSavedRate: boolean, isDirty: boole
     return { label: "Cambios en USD sin guardar", tone: "edited" };
   }
 
-  if (!hasSavedRate) {
-    return { label: "Se requiere una tasa", tone: "hold" };
-  }
-
   if (!isUsdPairValid(draft)) {
     return { label: "Se requieren valores en USD", tone: "danger" };
+  }
+
+  if (!hasSavedRate) {
+    return { label: "Se requiere una tasa", tone: "hold" };
   }
 
   return { label: "Listo para sincronizar", tone: "ready" };
@@ -134,68 +138,22 @@ export function CatalogTable({
   }, [items]);
 
   const stateCounts = useMemo(() => {
-    let missing = 0;
-    let unsaved = 0;
-    let saved = 0;
-
-    for (const item of items) {
-      const draft = drafts[item.id];
-      const cost = draft?.usdCost != null ? String(draft.usdCost).trim() : "";
-      const price = draft?.usdPrice != null ? String(draft.usdPrice).trim() : "";
-      const hasValues = cost.length > 0 && price.length > 0;
-      const dirty = isItemDirty(item);
-
-      if (!hasValues) {
-        missing++;
-      } else if (dirty) {
-        unsaved++;
-      } else {
-        saved++;
-      }
-    }
-
-    return { missing, unsaved, saved };
+    return getCatalogStateCounts(items, drafts, isItemDirty);
   }, [items, drafts, isItemDirty]);
 
   const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    return items.filter((item) => {
-      if (q.length > 0 && !item.productName.toLowerCase().includes(q)) {
-        return false;
-      }
-
-      if (selectedCategory.length > 0 && item.category !== selectedCategory) {
-        return false;
-      }
-
-      if (selectedState.length > 0) {
-        const draft = drafts[item.id];
-        const cost = draft?.usdCost != null ? String(draft.usdCost).trim() : "";
-        const price = draft?.usdPrice != null ? String(draft.usdPrice).trim() : "";
-        const hasValues = cost.length > 0 && price.length > 0;
-        const dirty = isItemDirty(item);
-
-        if (selectedState === "missing-price" && hasValues) {
-          return false;
-        }
-
-        if (selectedState === "unsaved" && (!hasValues || !dirty)) {
-          return false;
-        }
-
-        if (selectedState === "saved" && (!hasValues || dirty)) {
-          return false;
-        }
-      }
-
-      return true;
+    return filterCatalogItems({
+      items,
+      drafts,
+      searchQuery,
+      selectedCategory,
+      selectedState,
+      isItemDirty,
     });
   }, [items, searchQuery, selectedCategory, selectedState, drafts, isItemDirty]);
 
   const visibleItems = useMemo(() => {
-    if (showAllItems) return filteredItems;
-    return filteredItems.slice(0, VISIBLE_ITEMS_DEFAULT);
+    return getVisibleCatalogItems(filteredItems, showAllItems, VISIBLE_ITEMS_DEFAULT);
   }, [filteredItems, showAllItems]);
 
   const draftErrors = useMemo<Record<string, DraftErrors>>(() => {
@@ -344,14 +302,20 @@ export function CatalogTable({
               placeholder="Buscar producto..."
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setShowAllItems(false);
+              }}
             />
           </div>
           <select
             aria-label="Filtrar por categoría"
             className="catalog-category-select"
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setShowAllItems(false);
+            }}
           >
             <option value="">Todas las categorías</option>
             {categories.map((cat) => (
@@ -364,10 +328,14 @@ export function CatalogTable({
             aria-label="Filtrar por estado"
             className="catalog-state-select"
             value={selectedState}
-            onChange={(e) => setSelectedState(e.target.value)}
+            onChange={(e) => {
+              setSelectedState(e.target.value);
+              setShowAllItems(false);
+            }}
           >
             <option value="">Todos los estados ({items.length})</option>
             <option value="missing-price">Sin precio ({stateCounts.missing})</option>
+            <option value="without-cost">Sin costo ({stateCounts.withoutCost})</option>
             <option value="unsaved">Sin guardar ({stateCounts.unsaved})</option>
             <option value="saved">Guardado ({stateCounts.saved})</option>
           </select>
@@ -415,9 +383,7 @@ export function CatalogTable({
           {filteredItems.length === 0 ? (
             <tr>
               <td className="catalog-empty-row" colSpan={9}>
-                {searchQuery.trim().length > 0 || selectedCategory.length > 0
-                  ? "Ningún producto coincide con los filtros actuales."
-                  : "No hay productos en el catálogo."}
+                {getCatalogFilterEmptyState(searchQuery, selectedCategory, selectedState)}
               </td>
             </tr>
           ) : (

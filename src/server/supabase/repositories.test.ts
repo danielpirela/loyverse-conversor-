@@ -10,7 +10,11 @@ vi.mock("./client", () => ({
   getSupabaseAdmin: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
-import { applyCategoryMarkup, upsertImportedCatalogItems } from "./repositories";
+import {
+  applyCategoryMarkup,
+  listCatalogItemViews,
+  upsertImportedCatalogItems,
+} from "./repositories";
 
 describe("applyCategoryMarkup", () => {
   beforeEach(() => {
@@ -29,8 +33,8 @@ describe("applyCategoryMarkup", () => {
             product_name: "Producto",
             variant_name: null,
             category: "Sin categoría",
-            usd_cost: "80.00",
-            usd_price: "160.00",
+            usd_cost: 80,
+            usd_price: 160,
             markup_percent: 50,
             category_markup_locked: false,
             updated_at: "2026-08-02T00:00:00.000Z",
@@ -69,6 +73,50 @@ describe("applyCategoryMarkup", () => {
       p_category: "Sin categoría",
       p_markup_percent: 50,
     });
+  });
+
+  it("normalizes finite numeric catalog amounts and nulls invalid runtime shapes", async () => {
+    const secondOrder = vi.fn().mockResolvedValue({
+      data: [
+        {
+          category_markup_locked: false,
+          created_at: "2026-08-03T00:00:00.000Z",
+          id: "item-1",
+          loyverse_item_id: "loyverse-item-1",
+          loyverse_metadata: { category: "Chucherías" },
+          loyverse_variant_id: "variant-1",
+          markup_percent: 20,
+          product_name: "Producto 1",
+          updated_at: "2026-08-03T00:00:00.000Z",
+          usd_cost: 80,
+          usd_price: 100,
+          variant_name: null,
+        },
+        {
+          category_markup_locked: false,
+          created_at: "2026-08-03T00:00:00.000Z",
+          id: "item-2",
+          loyverse_item_id: "loyverse-item-2",
+          loyverse_metadata: { category: "Chucherías" },
+          loyverse_variant_id: "variant-2",
+          markup_percent: null,
+          product_name: "Producto 2",
+          updated_at: "2026-08-03T00:00:00.000Z",
+          usd_cost: Number.POSITIVE_INFINITY,
+          usd_price: { value: 100 },
+          variant_name: null,
+        },
+      ],
+      error: null,
+    });
+    const firstOrder = vi.fn().mockReturnValue({ order: secondOrder });
+    const select = vi.fn().mockReturnValue({ order: firstOrder });
+    mocks.from.mockReturnValue({ select });
+
+    const views = await listCatalogItemViews();
+
+    expect(views[0]).toMatchObject({ usdCost: "80.00", usdPrice: "100.00" });
+    expect(views[1]).toMatchObject({ usdCost: null, usdPrice: null });
   });
 
   it("does not reset a category lock when reimporting an existing item", async () => {

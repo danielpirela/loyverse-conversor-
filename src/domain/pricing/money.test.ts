@@ -7,6 +7,7 @@ import {
   isValidMarginPercent,
   PricingValidationError,
   parseExchangeRate,
+  parseOptionalUsdAmount,
   parseUsdAmount,
 } from "./money";
 
@@ -51,8 +52,15 @@ describe("pricing money", () => {
   it("identifies absent and malformed USD costs without rejecting zero", () => {
     expect(hasUsableUsdAmount("0.00")).toBe(true);
     expect(hasUsableUsdAmount("80.00")).toBe(true);
+    expect(hasUsableUsdAmount(80)).toBe(true);
+    expect(parseOptionalUsdAmount(80)?.value).toBe("80.00");
     expect(hasUsableUsdAmount(null)).toBe(false);
     expect(hasUsableUsdAmount("")).toBe(false);
     expect(hasUsableUsdAmount("NaN")).toBe(false);
+    expect(hasUsableUsdAmount(Number.NaN)).toBe(false);
+    expect(hasUsableUsdAmount(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(hasUsableUsdAmount({ value: 80 })).toBe(false);
+    expect(hasUsableUsdAmount(undefined)).toBe(false);
+    expect(hasUsableUsdAmount(80.001)).toBe(false);
   });
 });

@@ -105,15 +105,28 @@ export function parseVesAmount(value: string): ParsedAmount {
   return parseAmount(value, VES_DECIMAL_PLACES, MAX_VES, false);
 }
 
-export function parseOptionalUsdAmount(value: string | null): ParsedAmount | null {
-  if (value === null || value.trim().length === 0) {
+export function parseOptionalUsdAmount(value: unknown): ParsedAmount | null {
+  if (value === null) {
     return null;
   }
 
-  return parseUsdAmount(value);
+  if (typeof value !== "string" && typeof value !== "number") {
+    throw new PricingValidationError("invalid_format", "Use un número decimal válido.");
+  }
+
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new PricingValidationError("invalid_format", "Use un número decimal válido.");
+  }
+
+  const normalizedValue = String(value);
+  if (normalizedValue.trim().length === 0) {
+    return null;
+  }
+
+  return parseUsdAmount(normalizedValue);
 }
 
-export function hasUsableUsdAmount(value: string | null): boolean {
+export function hasUsableUsdAmount(value: unknown): boolean {
   try {
     return parseOptionalUsdAmount(value) !== null;
   } catch {

@@ -38,8 +38,11 @@ import {
   type CatalogDraft,
   clearCategoryMarkupSaveErrors,
   getCatalogCounts,
+  getCatalogItemMarkupValue,
   getCategoryMarkupNoUpdateMessage,
+  getCategoryMarkupPendingEditMessage,
   getSyncStatusMarker,
+  isDraftDirty,
   mergeCategoryMarkupCatalogItems,
   mergeCategoryMarkupDrafts,
   mergeCategoryMarkupPercents,
@@ -73,17 +76,6 @@ function toDrafts(items: CatalogItemView[]): Record<string, CatalogDraft> {
   );
 }
 
-function isDraftDirty(item: CatalogItemView, draft: CatalogDraft | undefined): boolean {
-  if (!draft) {
-    return false;
-  }
-
-  return (
-    String(draft.usdCost) !== String(item.usdCost ?? "") ||
-    String(draft.usdPrice) !== String(item.usdPrice ?? "")
-  );
-}
-
 function hasSavedRate(
   exchangeRate: ExchangeRateView | null,
   rateDate: string,
@@ -114,19 +106,6 @@ function updateCatalogItems(data: DashboardData, updatedItems: CatalogItemView[]
     ...data,
     catalogItems: mergeCategoryMarkupCatalogItems(data.catalogItems, updatedItems),
   };
-}
-
-function getCatalogItemMarkupValue(item: CatalogItemView): string {
-  if (item.markupPercent !== null) {
-    return String(item.markupPercent);
-  }
-
-  if (item.usdCost === null || item.usdPrice === null) {
-    return "";
-  }
-
-  const margin = calculateMarginPercent(item.usdCost, item.usdPrice);
-  return margin === null ? "" : String(margin);
 }
 
 export function PricingDashboard() {
@@ -644,6 +623,17 @@ export function PricingDashboard() {
     });
   }
 
+  function getCategoryMarkupPreviewBlockReason(category: string): string | null {
+    if (dashboard.kind !== "ready") return null;
+
+    return getCategoryMarkupPendingEditMessage(
+      dashboard.data.catalogItems,
+      category,
+      drafts,
+      markupPercents,
+    );
+  }
+
   async function handleApplyCategoryMarkup(category: string, percent: number): Promise<void> {
     if (dashboard.kind !== "ready") return;
 
@@ -661,13 +651,9 @@ export function PricingDashboard() {
       return;
     }
 
-    const pendingManualEdits = eligibleItems.filter(
-      (item) =>
-        isDraftDirty(item, drafts[item.id]) ||
-        (markupPercents[item.id] ?? "") !== getCatalogItemMarkupValue(item),
-    );
-    if (pendingManualEdits.length > 0) {
-      const message = `Hay ${pendingManualEdits.length} producto(s) con ediciones manuales pendientes. Guárdelas o aplique el margen individual y vuelva a intentarlo.`;
+    const pendingEditMessage = getCategoryMarkupPreviewBlockReason(category);
+    if (pendingEditMessage !== null) {
+      const message = pendingEditMessage;
       setCategoryMarkupError(message);
       sileo.error({ title: "Ediciones pendientes", description: message });
       return;
@@ -1261,7 +1247,9 @@ export function PricingDashboard() {
         items={catalogItems}
         isApplying={applyingCategoryMarkup !== null}
         error={categoryMarkupError}
+        getPreviewBlockReason={getCategoryMarkupPreviewBlockReason}
         onApply={handleApplyCategoryMarkup}
+        onClearError={() => setCategoryMarkupError(null)}
         onClose={() => {
           if (applyingCategoryMarkup === null) {
             setCategoryMarkupError(null);
