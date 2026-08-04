@@ -59,7 +59,11 @@ export function RatePanel({
   const canSave = rateValue.trim().length > 0 && rateError === null && !isSaving;
 
   return (
-    <section aria-labelledby="rate-panel-title" className="ledger-panel rate-panel">
+    <section
+      aria-labelledby="rate-panel-title"
+      className="ledger-panel rate-panel"
+      data-tutorial="daily-rate"
+    >
       <header className="ledger-panel__header">
         <div className="section-heading">
           <span aria-hidden="true" className="section-number">
@@ -80,6 +84,7 @@ export function RatePanel({
             aria-describedby="pdf-export-status"
             aria-label="Exportar el catálogo completo en PDF"
             className={`button button--export-pdf${isPdfExporting ? " button--loading" : ""}`}
+            data-tutorial="catalog-pdf"
             disabled={!canExportPdf || isPdfExporting}
             type="button"
             onClick={onExportPdf}
@@ -162,6 +167,7 @@ export function RatePanel({
         <div className="rate-actions">
           <button
             className={`button button--primary${isSaving ? " button--loading" : ""}`}
+            data-tutorial="save-rate"
             type="button"
             disabled={!canSave}
             onClick={onSave}

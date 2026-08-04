@@ -348,7 +348,11 @@ export function CategoryMarkupModal({
                 </div>
               </div>
             ) : (
-              <section className="category-markup-preview" aria-labelledby="markup-preview-title">
+              <section
+                className="category-markup-preview"
+                aria-labelledby="markup-preview-title"
+                data-tutorial="category-markup-preview"
+              >
                 <h3 ref={previewHeadingRef} id="markup-preview-title" tabIndex={-1}>
                   Precios que se guardarán
                 </h3>
@@ -502,6 +506,7 @@ export function CategoryMarkupModal({
               <button
                 ref={pdfExportButtonRef}
                 className="button button--secondary category-markup-dialog__pdf-button"
+                data-tutorial="category-markup-pdf"
                 type="button"
                 aria-describedby="category-markup-pdf-description"
                 disabled={!pdfExportAvailability.isAvailable}

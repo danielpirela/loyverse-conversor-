@@ -101,7 +101,12 @@ export function SyncDialog({
         </div>
 
         {progress ? (
-          <div aria-live="polite" aria-atomic="true" className="sync-progress">
+          <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="sync-progress"
+            data-tutorial="sync-progress"
+          >
             <div className="sync-progress__heading">
               <span>{isComplete ? "Resultado de sincronización" : "Publicación secuencial"}</span>
               <span>

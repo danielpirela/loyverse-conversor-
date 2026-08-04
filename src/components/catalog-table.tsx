@@ -185,7 +185,11 @@ export function CatalogTable({
 
   if (items.length === 0) {
     return (
-      <section aria-labelledby="catalog-title" className="ledger-panel catalog-panel">
+      <section
+        aria-labelledby="catalog-title"
+        className="ledger-panel catalog-panel"
+        data-tutorial="catalog"
+      >
         <header className="ledger-panel__header">
           <div className="section-heading">
             <span aria-hidden="true" className="section-number">
@@ -208,9 +212,9 @@ export function CatalogTable({
                 No se importaron variantes del catálogo
               </h3>
               <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted">
-                Importe los productos existentes de Loyverse cuando lo decida. La operación de
-                lectura mantiene los valores en USD vacíos, por lo que cada variante debe
-                completarse antes de la sincronización.
+                Importe los productos existentes de Loyverse cuando lo decida. La operación conserva
+                los valores locales guardados y puede completar valores que antes faltaban. Revise
+                cada variante antes de sincronizar.
               </p>
             </div>
             <div aria-hidden="true" className="catalog-empty__lines">
@@ -220,6 +224,7 @@ export function CatalogTable({
             </div>
             <button
               className="button button--primary"
+              data-tutorial="catalog-import"
               type="button"
               disabled={isImporting}
               onClick={onImport}
@@ -237,7 +242,11 @@ export function CatalogTable({
   ).length;
 
   return (
-    <section aria-labelledby="catalog-title" className="ledger-panel catalog-panel">
+    <section
+      aria-labelledby="catalog-title"
+      className="ledger-panel catalog-panel"
+      data-tutorial="catalog"
+    >
       <header className="ledger-panel__header">
         <div className="section-heading">
           <span aria-hidden="true" className="section-number">
@@ -267,6 +276,7 @@ export function CatalogTable({
           </section>
           <button
             className="button button--secondary"
+            data-tutorial="catalog-import"
             type="button"
             disabled={isImporting}
             onClick={onImport}
@@ -275,6 +285,7 @@ export function CatalogTable({
           </button>
           <button
             className="button button--secondary"
+            data-tutorial="category-markup-open"
             type="button"
             disabled={items.length === 0 || applyingCategoryMarkup !== null}
             onClick={onOpenCategoryMarkup}
@@ -285,6 +296,7 @@ export function CatalogTable({
             aria-expanded={showFilters}
             aria-label={showFilters ? "Esconder filtros" : "Mostrar filtros"}
             className="button button--icon"
+            data-tutorial="catalog-filter-toggle"
             type="button"
             onClick={() => setShowFilters((v) => !v)}
           >
@@ -293,9 +305,12 @@ export function CatalogTable({
         </div>
       </header>
 
-      <div className={`catalog-filters ${showFilters ? "catalog-filters--open" : ""}`}>
+      <div
+        className={`catalog-filters ${showFilters ? "catalog-filters--open" : ""}`}
+        data-tutorial="catalog-filters"
+      >
         <div className="catalog-filters__inner">
-          <div className="catalog-search">
+          <div className="catalog-search" data-tutorial="catalog-search">
             <Search size={14} className="catalog-search__icon" />
             <input
               className="catalog-search__input"
@@ -327,6 +342,7 @@ export function CatalogTable({
           <select
             aria-label="Filtrar por estado"
             className="catalog-state-select"
+            data-tutorial="catalog-state-filter"
             value={selectedState}
             onChange={(e) => {
               setSelectedState(e.target.value);
@@ -387,7 +403,7 @@ export function CatalogTable({
               </td>
             </tr>
           ) : (
-            visibleItems.map((item) => {
+            visibleItems.map((item, visibleIndex) => {
               const draft = drafts[item.id] ?? {
                 usdCost: item.usdCost ?? "",
                 usdPrice: item.usdPrice ?? "",
@@ -432,7 +448,10 @@ export function CatalogTable({
               };
 
               return (
-                <tr key={item.id}>
+                <tr
+                  key={item.id}
+                  data-tutorial={visibleIndex === 0 ? "catalog-first-visible-row" : undefined}
+                >
                   <td className="catalog-name-cell">
                     <span aria-hidden="true" className="mobile-cell-label">
                       Producto y variante
@@ -457,6 +476,7 @@ export function CatalogTable({
                           ? "category-lock-toggle--locked"
                           : "category-lock-toggle--unlocked"
                       }`}
+                      data-tutorial={visibleIndex === 0 ? "category-lock" : undefined}
                       type="button"
                       disabled={savingLockItemId === item.id || applyingCategoryMarkup !== null}
                       title={
@@ -546,6 +566,7 @@ export function CatalogTable({
                       <input
                         id={`markup-${item.id}`}
                         className="ledger-input ledger-input--markup"
+                        data-tutorial={visibleIndex === 0 ? "individual-markup" : undefined}
                         type="number"
                         min="0"
                         max="99.99"
@@ -605,6 +626,7 @@ export function CatalogTable({
                     <button
                       aria-describedby={saveError ? saveErrorId : undefined}
                       className="button button--quiet"
+                      data-tutorial={visibleIndex === 0 ? "save-usd" : undefined}
                       type="button"
                       disabled={!canSave}
                       onClick={() => onSave(item.id)}

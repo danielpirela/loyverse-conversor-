@@ -113,4 +113,17 @@ describe("CatalogTable", () => {
     expect(markup).not.toContain("Se requieren valores en USD");
     expect(markup).not.toContain("Se requiere una tasa");
   });
+
+  it("marks only the first visible row and its safe tutorial controls", () => {
+    const markup = renderCatalogTable(catalogDraft());
+
+    expect(markup.match(/data-tutorial="catalog-first-visible-row"/g)).toHaveLength(1);
+    expect(markup).toContain('data-tutorial="catalog-filters"');
+    expect(markup).toContain('data-tutorial="catalog-filter-toggle"');
+    expect(markup).toContain('data-tutorial="catalog-search"');
+    expect(markup).toContain('data-tutorial="catalog-state-filter"');
+    expect(markup).toContain('data-tutorial="individual-markup"');
+    expect(markup).toContain('data-tutorial="category-lock"');
+    expect(markup).toContain('data-tutorial="save-usd"');
+  });
 });

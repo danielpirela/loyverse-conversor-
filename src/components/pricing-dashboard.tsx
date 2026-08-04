@@ -35,6 +35,13 @@ import type {
 import { CatalogTable } from "./catalog-table";
 import { CategoryMarkupModal } from "./category-markup-modal";
 import {
+  beginTrackedOperation,
+  createInFlightOperationTracker,
+  finishTrackedOperation,
+  getTrackedOperationCount,
+  hasTrackedOperation,
+} from "./in-flight-operation-tracker";
+import {
   type CatalogDraft,
   clearCategoryMarkupSaveErrors,
   getCatalogCounts,
@@ -49,6 +56,31 @@ import {
 } from "./pricing-dashboard-state";
 import { RatePanel } from "./rate-panel";
 import { SyncDialog } from "./sync-dialog";
+import {
+  createSyncRunGateState,
+  hasUnresolvedSyncRun,
+  reduceSyncRunGateState,
+  type SyncRunGateEvent,
+} from "./sync-run-gate-state";
+import { getWorkflowTutorialAvailability } from "./workflow-tutorial-availability";
+import {
+  WORKFLOW_TUTORIAL_STEPS,
+  type WorkflowTutorialStepId,
+  type WorkflowTutorialTarget,
+} from "./workflow-tutorial-content";
+import { WorkflowTutorialDialog } from "./workflow-tutorial-dialog";
+import { WorkflowTutorialEntry } from "./workflow-tutorial-entry";
+import {
+  createWorkflowTutorialRecord,
+  getWorkflowTutorialManualOpenStep,
+  readWorkflowTutorialRecord,
+  resolveWorkflowTutorialStartup,
+  type WorkflowTutorialRecord,
+  type WorkflowTutorialStorage,
+  workflowTutorialSessionGuard,
+  writeWorkflowTutorialRecord,
+} from "./workflow-tutorial-storage";
+import { resolveFirstUsableWorkflowTutorialTarget } from "./workflow-tutorial-target";
 
 type DashboardState =
   | { kind: "loading" }
@@ -108,6 +140,69 @@ function updateCatalogItems(data: DashboardData, updatedItems: CatalogItemView[]
   };
 }
 
+function getBrowserTutorialStorage(): WorkflowTutorialStorage | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function getTutorialFocusTarget(target: HTMLElement): HTMLElement {
+  if (target.matches("button, input, select, textarea, a[href], [tabindex]")) return target;
+
+  return (
+    target.querySelector<HTMLElement>("h1[id], h2[id], h3[id], [role='region'][aria-label]") ??
+    target
+  );
+}
+
+interface UsableTutorialTarget {
+  target: HTMLElement;
+  focusTarget: HTMLElement;
+  needsTemporaryTabIndex: boolean;
+}
+
+function isTutorialElementVisible(element: HTMLElement): boolean {
+  if (!element.isConnected || element.hidden) return false;
+
+  const style = window.getComputedStyle(element);
+  if (
+    style.display === "none" ||
+    style.visibility === "hidden" ||
+    style.visibility === "collapse"
+  ) {
+    return false;
+  }
+
+  return Array.from(element.getClientRects()).some((rect) => rect.width > 0 && rect.height > 0);
+}
+
+function getUsableTutorialTarget(target: HTMLElement): UsableTutorialTarget | null {
+  if (
+    !isTutorialElementVisible(target) ||
+    target.matches(":disabled, [aria-disabled='true'], [aria-hidden='true']")
+  ) {
+    return null;
+  }
+
+  const focusTarget = getTutorialFocusTarget(target);
+  if (
+    !isTutorialElementVisible(focusTarget) ||
+    focusTarget.matches(":disabled, [aria-disabled='true'], [aria-hidden='true']")
+  ) {
+    return null;
+  }
+
+  const needsTemporaryTabIndex =
+    !focusTarget.matches("button, input, select, textarea, a[href], [tabindex]") &&
+    !focusTarget.hasAttribute("tabindex");
+
+  return { target, focusTarget, needsTemporaryTabIndex };
+}
+
 export function PricingDashboard() {
   const [dashboard, setDashboard] = useState<DashboardState>({
     kind: "loading",
@@ -123,18 +218,147 @@ export function PricingDashboard() {
   const [pdfExportError, setPdfExportError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
   const [savingLockItemId, setSavingLockItemId] = useState<string | null>(null);
+  const [activeItemSaveCount, setActiveItemSaveCount] = useState(0);
+  const [activeLockSaveCount, setActiveLockSaveCount] = useState(0);
   const [itemSaveErrors, setItemSaveErrors] = useState<Record<string, string>>({});
   const [isImporting, setIsImporting] = useState(false);
   const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
+  const [syncRunGateState, setSyncRunGateState] = useState(createSyncRunGateState);
   const [markupPercents, setMarkupPercents] = useState<Record<string, string>>({});
   const [isCategoryMarkupOpen, setIsCategoryMarkupOpen] = useState(false);
   const [applyingCategoryMarkup, setApplyingCategoryMarkup] = useState<string | null>(null);
   const [categoryMarkupError, setCategoryMarkupError] = useState<string | null>(null);
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
+  const [tutorialStepId, setTutorialStepId] = useState<WorkflowTutorialStepId>(
+    WORKFLOW_TUTORIAL_STEPS[0].id,
+  );
+  const tutorialInitializedRef = useRef(false);
+  const tutorialRecordRef = useRef<WorkflowTutorialRecord | null>(null);
+  const itemSaveOperations = useRef(createInFlightOperationTracker());
+  const lockSaveOperations = useRef(createInFlightOperationTracker());
+  const tutorialAvailability = getWorkflowTutorialAvailability({
+    isImporting,
+    isSavingRate: savingRate,
+    activeItemSaveCount,
+    activeLockSaveCount,
+    isCatalogPdfExporting: isPdfExporting,
+    applyingCategoryMarkup,
+    isCategoryMarkupDialogOpen: isCategoryMarkupOpen,
+    isSyncing,
+    hasUnresolvedSyncRun: hasUnresolvedSyncRun(syncRunGateState),
+    hasRunningSyncProgress: syncProgress?.status === "running",
+    isSyncDialogOpen,
+    hasActiveSyncRun: dashboard.kind === "ready" && dashboard.data.staleSyncRunId !== null,
+  });
+
+  function beginItemSaveOperation(itemId: string): boolean {
+    if (!beginTrackedOperation(itemSaveOperations.current, itemId)) return false;
+    setActiveItemSaveCount(getTrackedOperationCount(itemSaveOperations.current));
+    return true;
+  }
+
+  function finishItemSaveOperation(itemId: string): void {
+    finishTrackedOperation(itemSaveOperations.current, itemId);
+    setActiveItemSaveCount(getTrackedOperationCount(itemSaveOperations.current));
+  }
+
+  function beginLockSaveOperation(itemId: string): boolean {
+    if (!beginTrackedOperation(lockSaveOperations.current, itemId)) return false;
+    setActiveLockSaveCount(getTrackedOperationCount(lockSaveOperations.current));
+    return true;
+  }
+
+  function finishLockSaveOperation(itemId: string): void {
+    finishTrackedOperation(lockSaveOperations.current, itemId);
+    setActiveLockSaveCount(getTrackedOperationCount(lockSaveOperations.current));
+  }
+
+  function recordSyncRunGateEvent(event: SyncRunGateEvent): void {
+    setSyncRunGateState((current) => reduceSyncRunGateState(current, event));
+  }
+
+  function observeSyncProgress(progress: SyncProgress): void {
+    setSyncProgress(progress);
+    recordSyncRunGateEvent({
+      type: "progress-observed",
+      runId: progress.runId,
+      status: progress.status,
+    });
+  }
+
+  function persistTutorialRecord(record: WorkflowTutorialRecord): void {
+    tutorialRecordRef.current = record;
+    writeWorkflowTutorialRecord(getBrowserTutorialStorage(), record);
+  }
+
+  function handleOpenTutorial(): void {
+    if (tutorialAvailability.isBlocked) {
+      sileo.info({
+        title: "Guía disponible después",
+        description: tutorialAvailability.message,
+      });
+      return;
+    }
+
+    const storedRecord =
+      tutorialRecordRef.current ?? readWorkflowTutorialRecord(getBrowserTutorialStorage());
+    const stepId = getWorkflowTutorialManualOpenStep(storedRecord);
+    setTutorialStepId(stepId);
+    persistTutorialRecord(createWorkflowTutorialRecord(stepId));
+    setIsTutorialOpen(true);
+  }
+
+  function handleTutorialStepChange(stepId: WorkflowTutorialStepId): void {
+    setTutorialStepId(stepId);
+    persistTutorialRecord(createWorkflowTutorialRecord(stepId));
+  }
+
+  function handleCloseTutorial(): void {
+    persistTutorialRecord(createWorkflowTutorialRecord(tutorialStepId));
+    setIsTutorialOpen(false);
+  }
+
+  function handleCompleteTutorial(): void {
+    persistTutorialRecord(createWorkflowTutorialRecord("recover-safely", "completed"));
+    setIsTutorialOpen(false);
+  }
+
+  function handleLocateTutorialTarget(targetIds: readonly WorkflowTutorialTarget[]): string | null {
+    const resolvedTarget = resolveFirstUsableWorkflowTutorialTarget(targetIds, (targetId) => {
+      const target = document.querySelector<HTMLElement>(`[data-tutorial="${targetId}"]`);
+      return target === null ? null : getUsableTutorialTarget(target);
+    });
+    if (resolvedTarget === null) {
+      return "Esta sección no está disponible en el estado actual. Mantenga la guía abierta, cierre otros cuadros si corresponde y vuelva a intentarlo cuando el panel muestre esa sección.";
+    }
+
+    const { target, focusTarget, needsTemporaryTabIndex } = resolvedTarget.target;
+    handleCloseTutorial();
+    window.requestAnimationFrame(() => {
+      if (needsTemporaryTabIndex) focusTarget.setAttribute("tabindex", "-1");
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      focusTarget.focus({ preventScroll: true });
+      target.classList.add("tutorial-target-highlight");
+
+      window.setTimeout(() => {
+        target.classList.remove("tutorial-target-highlight");
+        if (needsTemporaryTabIndex) focusTarget.removeAttribute("tabindex");
+      }, 3200);
+    });
+
+    return null;
+  }
 
   function applyDashboardData(data: DashboardData): void {
     setDashboard({ kind: "ready", data });
+    recordSyncRunGateEvent({
+      type: "dashboard-evidence",
+      activeRunId: data.staleSyncRunId,
+    });
     setDrafts(toDrafts(data.catalogItems));
     setItemSaveErrors({});
     setMarkupPercents(
@@ -224,6 +448,27 @@ export function PricingDashboard() {
   }, []);
 
   useEffect(() => {
+    if (
+      dashboard.kind !== "ready" ||
+      tutorialInitializedRef.current ||
+      tutorialAvailability.isBlocked
+    ) {
+      return;
+    }
+
+    tutorialInitializedRef.current = true;
+    const record = readWorkflowTutorialRecord(getBrowserTutorialStorage());
+    tutorialRecordRef.current = record;
+    const startup = resolveWorkflowTutorialStartup(record, workflowTutorialSessionGuard);
+    setTutorialStepId(startup.stepId);
+
+    if (startup.shouldAutoOpen) {
+      persistTutorialRecord(createWorkflowTutorialRecord(startup.stepId));
+      setIsTutorialOpen(true);
+    }
+  }, [dashboard.kind, tutorialAvailability.isBlocked]);
+
+  useEffect(() => {
     if (rateValue.trim().length === 0) {
       setPreviewRate(null);
       return;
@@ -237,7 +482,6 @@ export function PricingDashboard() {
   }, [rateValue]);
 
   const autoSaveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const inFlightItemSaves = useRef<Set<string>>(new Set());
   const activeCategoryMarkup = useRef<string | null>(null);
 
   useEffect(() => {
@@ -259,7 +503,12 @@ export function PricingDashboard() {
       const categoryBatchIsActive =
         savedItem !== undefined && activeCategoryMarkup.current === savedItem.category;
 
-      if (isComplete && isDirty && savingItemId !== itemId && !categoryBatchIsActive) {
+      if (
+        isComplete &&
+        isDirty &&
+        !hasTrackedOperation(itemSaveOperations.current, itemId) &&
+        !categoryBatchIsActive
+      ) {
         if (autoSaveTimers.current[itemId]) {
           clearTimeout(autoSaveTimers.current[itemId]);
         }
@@ -272,7 +521,10 @@ export function PricingDashboard() {
               return;
             }
 
-            inFlightItemSaves.current.add(itemId);
+            if (!beginItemSaveOperation(itemId)) {
+              delete autoSaveTimers.current[itemId];
+              return;
+            }
             setSavingItemId(itemId);
 
             try {
@@ -331,7 +583,7 @@ export function PricingDashboard() {
                 }));
               }
             } finally {
-              inFlightItemSaves.current.delete(itemId);
+              finishItemSaveOperation(itemId);
               setSavingItemId((current) => (current === itemId ? null : current));
               delete autoSaveTimers.current[itemId];
             }
@@ -350,7 +602,7 @@ export function PricingDashboard() {
         clearTimeout(timer);
       }
     };
-  }, [drafts, dashboard, savingItemId, markupPercents, applyingCategoryMarkup]);
+  }, [drafts, dashboard, markupPercents, applyingCategoryMarkup, activeItemSaveCount]);
 
   async function handleSaveRate(): Promise<void> {
     setSavingRate(true);
@@ -517,6 +769,8 @@ export function PricingDashboard() {
       return;
     }
 
+    if (hasTrackedOperation(itemSaveOperations.current, itemId)) return;
+
     clearItemSaveError(itemId);
     const timer = autoSaveTimers.current[itemId];
     if (timer) {
@@ -526,7 +780,7 @@ export function PricingDashboard() {
     const submittedCost = String(draft.usdCost).trim();
     const submittedPrice = String(draft.usdPrice).trim();
     const submittedMarkup = markupPercents[itemId] ?? "";
-    inFlightItemSaves.current.add(itemId);
+    if (!beginItemSaveOperation(itemId)) return;
     setSavingItemId(itemId);
 
     try {
@@ -585,7 +839,7 @@ export function PricingDashboard() {
       await refreshSyncSummary();
       sileo.success({ title: "Completado", description: "Valores de origen en USD guardados." });
     } finally {
-      inFlightItemSaves.current.delete(itemId);
+      finishItemSaveOperation(itemId);
       setSavingItemId((current) => (current === itemId ? null : current));
     }
   }
@@ -660,7 +914,7 @@ export function PricingDashboard() {
     }
 
     const savesInProgress = eligibleItems.filter((item) =>
-      inFlightItemSaves.current.has(item.id),
+      hasTrackedOperation(itemSaveOperations.current, item.id),
     ).length;
     if (savesInProgress > 0) {
       const message = `Espere a que terminen ${savesInProgress} guardado(s) manual(es) de esta categoría y vuelva a intentarlo.`;
@@ -748,6 +1002,8 @@ export function PricingDashboard() {
       return;
     }
 
+    if (!beginLockSaveOperation(itemId)) return;
+
     setSavingLockItemId(itemId);
     try {
       const result = await setCatalogCategoryMarkupLock({
@@ -771,7 +1027,8 @@ export function PricingDashboard() {
           : "Los próximos márgenes por categoría podrán actualizar este producto.",
       });
     } finally {
-      setSavingLockItemId(null);
+      finishLockSaveOperation(itemId);
+      setSavingLockItemId((current) => (current === itemId ? null : current));
     }
   }
 
@@ -781,6 +1038,7 @@ export function PricingDashboard() {
 
     const result = await abortSyncRun({ data: { runId: staleSyncRunId } });
     if (result.ok) {
+      recordSyncRunGateEvent({ type: "abort-succeeded", runId: staleSyncRunId });
       await refreshDashboard();
       sileo.success({ title: "Completado", description: "Sincronización anterior abortada." });
     } else {
@@ -792,7 +1050,8 @@ export function PricingDashboard() {
     setIsImporting(true);
     sileo.info({
       title: "Aviso",
-      description: "Leyendo el catálogo de Loyverse. Los valores en USD permanecerán vacíos.",
+      description:
+        "Leyendo el catálogo de Loyverse. Se conservarán los valores locales guardados y podrán completarse valores que antes faltaban.",
     });
 
     try {
@@ -838,7 +1097,8 @@ export function PricingDashboard() {
       }
 
       let currentProgress = start.data;
-      setSyncProgress(currentProgress);
+      recordSyncRunGateEvent({ type: "run-began", runId: currentProgress.runId });
+      observeSyncProgress(currentProgress);
 
       for (let step = 0; step <= currentProgress.readyItems; step += 1) {
         if (currentProgress.status !== "running") {
@@ -855,7 +1115,7 @@ export function PricingDashboard() {
         }
 
         currentProgress = next.data;
-        setSyncProgress(currentProgress);
+        observeSyncProgress(currentProgress);
       }
 
       if (currentProgress.status === "running") {
@@ -932,25 +1192,43 @@ export function PricingDashboard() {
 
   if (dashboard.kind === "error") {
     return (
-      <main className="error-shell">
-        <section className="error-docket" role="alert">
-          <div className="error-docket__bar">Espacio de trabajo no disponible</div>
-          <div className="error-docket__body">
-            <h1>No se pudo cargar el registro local de precios</h1>
-            <p>{dashboard.message}</p>
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => {
-                setDashboard({ kind: "loading" });
-                void refreshDashboard();
-              }}
-            >
-              Reintentar
-            </button>
-          </div>
-        </section>
-      </main>
+      <>
+        <main className="error-shell">
+          <section className="error-docket" role="alert">
+            <div className="error-docket__bar">Espacio de trabajo no disponible</div>
+            <div className="error-docket__body">
+              <h1>No se pudo cargar el registro local de precios</h1>
+              <p>{dashboard.message}</p>
+              <div className="error-docket__actions">
+                <button
+                  className="button button--primary"
+                  type="button"
+                  onClick={() => {
+                    setDashboard({ kind: "loading" });
+                    void refreshDashboard();
+                  }}
+                >
+                  Reintentar
+                </button>
+                <WorkflowTutorialEntry
+                  availability={tutorialAvailability}
+                  className="button button--secondary button--with-icon"
+                  descriptionId="error-tutorial-entry-status"
+                  onOpen={handleOpenTutorial}
+                />
+              </div>
+            </div>
+          </section>
+        </main>
+        <WorkflowTutorialDialog
+          open={isTutorialOpen}
+          stepId={tutorialStepId}
+          onStepChange={handleTutorialStepChange}
+          onClose={handleCloseTutorial}
+          onComplete={handleCompleteTutorial}
+          onLocateTarget={handleLocateTutorialTarget}
+        />
+      </>
     );
   }
 
@@ -1015,7 +1293,7 @@ export function PricingDashboard() {
   return (
     <main className="workspace-shell">
       <div className="workspace-frame">
-        <header className="control-header">
+        <header className="control-header" data-tutorial="workflow-overview">
           <div className="control-header__identity">
             <span aria-hidden="true" className="control-header__mark">
               FX
@@ -1029,20 +1307,28 @@ export function PricingDashboard() {
               </p>
             </div>
           </div>
-          <dl className="control-header__meta">
-            <div>
-              <dt>Hoja de trabajo</dt>
-              <dd>USD / VES</dd>
-            </div>
-            <div>
-              <dt>Modo de publicación</dt>
-              <dd>Secuencial</dd>
-            </div>
-          </dl>
+          <div className="control-header__tools">
+            <WorkflowTutorialEntry
+              availability={tutorialAvailability}
+              className="button button--secondary button--with-icon control-header__guide"
+              descriptionId="header-tutorial-entry-status"
+              onOpen={handleOpenTutorial}
+            />
+            <dl className="control-header__meta">
+              <div>
+                <dt>Hoja de trabajo</dt>
+                <dd>USD / VES</dd>
+              </div>
+              <div>
+                <dt>Modo de publicación</dt>
+                <dd>Secuencial</dd>
+              </div>
+            </dl>
+          </div>
         </header>
 
         {staleSyncRunId ? (
-          <div className="stale-sync-banner" role="alert">
+          <div className="stale-sync-banner" data-tutorial="stale-sync-warning" role="alert">
             <div className="stale-sync-banner__body">
               <span className="stale-sync-banner__icon" aria-hidden="true">
                 ⚠
@@ -1130,7 +1416,11 @@ export function PricingDashboard() {
               isImporting={isImporting}
             />
 
-            <section aria-labelledby="review-title" className="ledger-panel review-panel">
+            <section
+              aria-labelledby="review-title"
+              className="ledger-panel review-panel"
+              data-tutorial="readiness-review"
+            >
               <header className="ledger-panel__header">
                 <div className="section-heading">
                   <span aria-hidden="true" className="section-number">
@@ -1214,6 +1504,7 @@ export function PricingDashboard() {
                     <button
                       aria-describedby="sync-precondition"
                       className="button button--primary"
+                      data-tutorial="sync-open"
                       type="button"
                       disabled={syncDisabledReason !== null || isSyncing}
                       onClick={() => {
@@ -1256,6 +1547,14 @@ export function PricingDashboard() {
             setIsCategoryMarkupOpen(false);
           }
         }}
+      />
+      <WorkflowTutorialDialog
+        open={isTutorialOpen}
+        stepId={tutorialStepId}
+        onStepChange={handleTutorialStepChange}
+        onClose={handleCloseTutorial}
+        onComplete={handleCompleteTutorial}
+        onLocateTarget={handleLocateTutorialTarget}
       />
     </main>
   );
