@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Loyverse FX</title>
+  <rect width="512" height="512" rx="96" fill="#122033" />
+  <rect x="106" y="106" width="300" height="300" fill="#f4f7f9" stroke="#ffffff" stroke-width="12" />
+  <rect x="106" y="350" width="300" height="56" fill="#1457d9" />
+  <text x="256" y="303" fill="#122033" font-family="Arial, sans-serif" font-size="132" font-weight="800" text-anchor="middle">FX</text>
+</svg>
