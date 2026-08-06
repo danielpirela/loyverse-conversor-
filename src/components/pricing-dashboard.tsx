@@ -15,6 +15,11 @@ import {
   parseExchangeRate,
 } from "../domain/pricing/money";
 import {
+  createShelfLabelPdfSnapshot,
+  getShelfLabelPdfAvailability,
+  hasUnsavedShelfLabelPdfPrices,
+} from "../domain/pricing/shelf-label-pdf";
+import {
   abortSyncRun,
   applyCategoryMarkup,
   beginCatalogSync,
@@ -41,6 +46,7 @@ import {
   getTrackedOperationCount,
   hasTrackedOperation,
 } from "./in-flight-operation-tracker";
+import { createPdfExportOperationCoordinator } from "./pdf-export-operation";
 import {
   type CatalogDraft,
   clearCategoryMarkupSaveErrors,
@@ -216,6 +222,8 @@ export function PricingDashboard() {
   const [savingRate, setSavingRate] = useState(false);
   const [isPdfExporting, setIsPdfExporting] = useState(false);
   const [pdfExportError, setPdfExportError] = useState<string | null>(null);
+  const [isShelfLabelPdfExporting, setIsShelfLabelPdfExporting] = useState(false);
+  const [shelfLabelPdfError, setShelfLabelPdfError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
   const [savingLockItemId, setSavingLockItemId] = useState<string | null>(null);
   const [activeItemSaveCount, setActiveItemSaveCount] = useState(0);
@@ -238,12 +246,13 @@ export function PricingDashboard() {
   const tutorialRecordRef = useRef<WorkflowTutorialRecord | null>(null);
   const itemSaveOperations = useRef(createInFlightOperationTracker());
   const lockSaveOperations = useRef(createInFlightOperationTracker());
+  const pdfExportOperations = useRef(createPdfExportOperationCoordinator());
   const tutorialAvailability = getWorkflowTutorialAvailability({
     isImporting,
     isSavingRate: savingRate,
     activeItemSaveCount,
     activeLockSaveCount,
-    isCatalogPdfExporting: isPdfExporting,
+    isCatalogPdfExporting: isPdfExporting || isShelfLabelPdfExporting,
     applyingCategoryMarkup,
     isCategoryMarkupDialogOpen: isCategoryMarkupOpen,
     isSyncing,
@@ -684,37 +693,79 @@ export function PricingDashboard() {
       dashboard.data.catalogItems.some((item) => isDraftDirty(item, drafts[item.id])) ||
       !hasSavedRate(dashboard.data.exchangeRate, rateDate, rateValue);
 
-    setPdfExportError(null);
-    setIsPdfExporting(true);
+    await pdfExportOperations.current.run(async () => {
+      setPdfExportError(null);
+      setIsPdfExporting(true);
 
-    try {
-      const snapshot = createCatalogPdfSnapshot({
-        items: dashboard.data.catalogItems,
-        drafts,
-        exchangeRate,
-        rateDate,
-        generatedAt: new Date(),
-        includesUnsavedLocalChanges: hasUnsavedLocalChanges,
-      });
-      const { downloadCatalogPdf } = await import("./catalog-pdf-export");
+      try {
+        const snapshot = createCatalogPdfSnapshot({
+          items: dashboard.data.catalogItems,
+          drafts,
+          exchangeRate,
+          rateDate,
+          generatedAt: new Date(),
+          includesUnsavedLocalChanges: hasUnsavedLocalChanges,
+        });
+        const { downloadCatalogPdf } = await import("./catalog-pdf-export");
 
-      await downloadCatalogPdf(snapshot);
-      sileo.success({
-        title: "PDF preparado",
-        description: `Se generó el catálogo completo con ${snapshot.rows.length} producto(s).`,
-      });
-    } catch {
-      const message =
-        "No se pudo generar el PDF del catálogo. Verifique que el navegador permita descargas e inténtelo de nuevo.";
-      setPdfExportError(message);
-      sileo.error({ title: "No se exportó el PDF", description: message });
-    } finally {
-      setIsPdfExporting(false);
+        await downloadCatalogPdf(snapshot);
+        sileo.success({
+          title: "PDF preparado",
+          description: `Se generó el catálogo completo con ${snapshot.rows.length} producto(s).`,
+        });
+      } catch {
+        const message =
+          "No se pudo generar el PDF del catálogo. Verifique que el navegador permita descargas e inténtelo de nuevo.";
+        setPdfExportError(message);
+        sileo.error({ title: "No se exportó el PDF", description: message });
+      } finally {
+        setIsPdfExporting(false);
+      }
+    });
+  }
+
+  async function handleExportShelfLabelPdf(): Promise<void> {
+    if (dashboard.kind !== "ready") {
+      return;
     }
+
+    const source = { items: dashboard.data.catalogItems, drafts };
+    const availability = getShelfLabelPdfAvailability(source);
+    if (!availability.isAvailable) {
+      setShelfLabelPdfError(availability.reason);
+      return;
+    }
+    await pdfExportOperations.current.run(async () => {
+      setShelfLabelPdfError(null);
+      setIsShelfLabelPdfExporting(true);
+
+      try {
+        const snapshot = createShelfLabelPdfSnapshot({ ...source, generatedAt: new Date() });
+        const { downloadShelfLabelPdf } = await import("./shelf-label-pdf-export");
+
+        await downloadShelfLabelPdf(snapshot);
+        sileo.success({
+          title: "Etiquetas preparadas",
+          description: snapshot.includesUnsavedLocalChanges
+            ? `Se descargaron ${snapshot.labelCount} etiquetas con cambios locales aún no guardados.`
+            : `Se descargaron ${snapshot.labelCount} etiquetas del catálogo completo.`,
+        });
+      } catch {
+        const message =
+          "No se pudo generar el PDF de etiquetas. Verifique que el navegador permita descargas e inténtelo de nuevo.";
+        setShelfLabelPdfError(message);
+        sileo.error({ title: "No se imprimieron las etiquetas", description: message });
+      } finally {
+        setIsShelfLabelPdfExporting(false);
+      }
+    });
   }
 
   function handleDraftChange(itemId: string, field: keyof CatalogDraft, value: string): void {
     clearItemSaveError(itemId);
+    if (field === "usdPrice") {
+      setShelfLabelPdfError(null);
+    }
     setDrafts((current) => {
       const draft = current[itemId] ?? { usdCost: "", usdPrice: "" };
       const nextDraft = { ...draft, [field]: value };
@@ -1257,11 +1308,32 @@ export function PricingDashboard() {
     ? pdfExportError
     : isPdfExporting
       ? "Generando el catálogo completo. Espere a que el navegador prepare la descarga."
-      : !pdfExportAvailability.isAvailable
-        ? pdfExportAvailability.reason
-        : hasDirtyItems || !rateIsSaved
-          ? "El PDF incluirá la vista previa actual, con cambios locales aún no guardados."
-          : "El PDF incluirá el catálogo completo, sin filtros ni límites de la tabla.";
+      : isShelfLabelPdfExporting
+        ? "Espere a que finalice la generación de etiquetas."
+        : !pdfExportAvailability.isAvailable
+          ? pdfExportAvailability.reason
+          : hasDirtyItems || !rateIsSaved
+            ? "El PDF incluirá la vista previa actual, con cambios locales aún no guardados."
+            : "El PDF incluirá el catálogo completo, sin filtros ni límites de la tabla.";
+  const shelfLabelPdfSource = { items: catalogItems, drafts };
+  const shelfLabelPdfAvailability = getShelfLabelPdfAvailability(shelfLabelPdfSource);
+  const shelfLabelPdfIncludesUnsavedChanges = hasUnsavedShelfLabelPdfPrices(shelfLabelPdfSource);
+  const shelfLabelPdfStatus = shelfLabelPdfError
+    ? shelfLabelPdfError
+    : isShelfLabelPdfExporting
+      ? "Generando todas las etiquetas del catálogo. La descarga comenzará al finalizar."
+      : isPdfExporting
+        ? "Espere a que finalice la exportación del catálogo."
+        : !shelfLabelPdfAvailability.isAvailable
+          ? shelfLabelPdfAvailability.reason
+          : shelfLabelPdfIncludesUnsavedChanges
+            ? `Se descargarán ${catalogItems.length} etiquetas e incluirán cambios locales aún no guardados. Imprima en A4 al 100% (Tamaño real), sin “Ajustar”.`
+            : `Se descargarán ${catalogItems.length} etiquetas del catálogo completo. Imprima en A4 al 100% (Tamaño real), sin “Ajustar”.`;
+  const shelfLabelPdfStatusTone = shelfLabelPdfError
+    ? "error"
+    : !shelfLabelPdfAvailability.isAvailable
+      ? "warning"
+      : "default";
   const hasMissingUsdValues = catalogItems.some(
     (item) => item.usdCost === null || item.usdPrice === null,
   );
@@ -1366,7 +1438,7 @@ export function PricingDashboard() {
                 isCurrentRateSaved={rateIsSaved}
                 isSaving={savingRate}
                 isPdfExporting={isPdfExporting}
-                canExportPdf={pdfExportAvailability.isAvailable}
+                canExportPdf={pdfExportAvailability.isAvailable && !isShelfLabelPdfExporting}
                 pdfExportStatus={pdfExportStatus}
                 hasPdfExportError={pdfExportError !== null}
                 onRateDateChange={setRateDate}
@@ -1411,6 +1483,13 @@ export function PricingDashboard() {
               onOpenCategoryMarkup={() => {
                 setCategoryMarkupError(null);
                 setIsCategoryMarkupOpen(true);
+              }}
+              canExportShelfLabels={shelfLabelPdfAvailability.isAvailable && !isPdfExporting}
+              isShelfLabelPdfExporting={isShelfLabelPdfExporting}
+              shelfLabelPdfStatus={shelfLabelPdfStatus}
+              shelfLabelPdfStatusTone={shelfLabelPdfStatusTone}
+              onExportShelfLabels={() => {
+                void handleExportShelfLabelPdf();
               }}
               applyingCategoryMarkup={applyingCategoryMarkup}
               isImporting={isImporting}

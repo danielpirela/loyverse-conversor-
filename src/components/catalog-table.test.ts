@@ -27,7 +27,21 @@ function catalogDraft(overrides: Partial<CatalogDraft> = {}): CatalogDraft {
 
 function renderCatalogTable(
   draft: CatalogDraft,
-  { hasSavedRate = true, isDirty = false }: { hasSavedRate?: boolean; isDirty?: boolean } = {},
+  {
+    hasSavedRate = true,
+    isDirty = false,
+    canExportShelfLabels = true,
+    isShelfLabelPdfExporting = false,
+    shelfLabelPdfStatus = "Se descargará 1 etiqueta. Imprima en A4 al 100% (Tamaño real), sin “Ajustar”.",
+    shelfLabelPdfStatusTone = "default",
+  }: {
+    hasSavedRate?: boolean;
+    isDirty?: boolean;
+    canExportShelfLabels?: boolean;
+    isShelfLabelPdfExporting?: boolean;
+    shelfLabelPdfStatus?: string;
+    shelfLabelPdfStatusTone?: "default" | "warning" | "error";
+  } = {},
 ): string {
   return renderToStaticMarkup(
     createElement(CatalogTable, {
@@ -47,6 +61,11 @@ function renderCatalogTable(
       onSave: () => {},
       onImport: () => {},
       onOpenCategoryMarkup: () => {},
+      canExportShelfLabels,
+      isShelfLabelPdfExporting,
+      shelfLabelPdfStatus,
+      shelfLabelPdfStatusTone,
+      onExportShelfLabels: () => {},
       applyingCategoryMarkup: null,
       isImporting: false,
     }),
@@ -125,5 +144,59 @@ describe("CatalogTable", () => {
     expect(markup).toContain('data-tutorial="individual-markup"');
     expect(markup).toContain('data-tutorial="category-lock"');
     expect(markup).toContain('data-tutorial="save-usd"');
+  });
+
+  it("places the inactive shelf-label action between category markup and filters", () => {
+    const markup = renderCatalogTable(catalogDraft());
+    const markupIndex = markup.indexOf("Margen por categoría");
+    const labelIndex = markup.indexOf("Imprimir etiqueta");
+    const filterIndex = markup.indexOf('aria-label="Esconder filtros"');
+
+    expect(markupIndex).toBeGreaterThan(-1);
+    expect(labelIndex).toBeGreaterThan(markupIndex);
+    expect(filterIndex).toBeGreaterThan(labelIndex);
+    expect(markup).toContain("Imprima en A4 al 100% (Tamaño real), sin “Ajustar”.");
+  });
+
+  it("disables the shelf-label action and explains invalid effective prices", () => {
+    const message = "No se puede imprimir la etiqueta: 1 variante no tiene un precio USD válido.";
+    const markup = renderCatalogTable(catalogDraft({ usdPrice: "" }), {
+      canExportShelfLabels: false,
+      shelfLabelPdfStatus: message,
+      shelfLabelPdfStatusTone: "warning",
+    });
+    const button = markup.match(
+      /<button[^>]*aria-describedby="shelf-label-pdf-status"[^>]*>[\s\S]*?<\/button>/,
+    )?.[0];
+
+    expect(button).toContain("disabled");
+    expect(markup).toContain("catalog-label-export-status--warning");
+    expect(markup).toContain(message);
+  });
+
+  it("announces the busy label and disables repeated shelf-label exports", () => {
+    const markup = renderCatalogTable(catalogDraft(), {
+      isShelfLabelPdfExporting: true,
+      shelfLabelPdfStatus: "Generando todas las etiquetas del catálogo.",
+    });
+    const button = markup.match(
+      /<button[^>]*aria-busy="true"[^>]*aria-describedby="shelf-label-pdf-status"[^>]*>[\s\S]*?<\/button>/,
+    )?.[0];
+
+    expect(button).toContain("disabled");
+    expect(button).toContain("Generando etiquetas…");
+    expect(button).not.toContain("Imprimir etiqueta");
+    expect(markup).toContain('role="status"');
+  });
+
+  it("exposes generation failures as alert feedback", () => {
+    const markup = renderCatalogTable(catalogDraft(), {
+      shelfLabelPdfStatus: "No se pudo generar el PDF de etiquetas.",
+      shelfLabelPdfStatusTone: "error",
+    });
+
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("catalog-label-export-status--error");
+    expect(markup).toContain("No se pudo generar el PDF de etiquetas.");
   });
 });
