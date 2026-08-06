@@ -157,17 +157,19 @@ export const importLoyverseCatalog = createServerFn({ method: "POST" })
   .handler(async (): Promise<ActionResult<CatalogImportSummary>> => {
     try {
       const [
-        { importExistingLoyverseCatalog },
-        { upsertImportedCatalogItems, fillNullCatalogPrices },
+        { importExistingLoyverseCatalog, selectChangedCatalogRecords },
+        { upsertImportedCatalogItems, fillNullCatalogPrices, listCatalogItems },
       ] = await Promise.all([import("../loyverse/importer"), import("../supabase/repositories")]);
       const imported = await importExistingLoyverseCatalog();
-      await upsertImportedCatalogItems(imported.records);
-      await fillNullCatalogPrices(imported.records);
+      const existing = await listCatalogItems();
+      const changedRecords = selectChangedCatalogRecords(imported.records, existing);
+      await upsertImportedCatalogItems(changedRecords);
+      await fillNullCatalogPrices(changedRecords);
 
       return {
         ok: true,
         data: {
-          importedVariants: imported.records.length,
+          importedVariants: changedRecords.length,
           pagesRead: imported.pagesRead,
           skippedItemsWithoutVariants: imported.skippedItemsWithoutVariants,
         },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildLoyverseItemUpdate, LoyverseMappingError } from "./mapping";
+import { loyverseItemSchema } from "./schemas";
 
 const importedMetadata = {
   id: "item-1",
@@ -39,14 +40,14 @@ describe("buildLoyverseItemUpdate", () => {
     expect(result.request.id).toBe("item-1");
     expect(result.request.track_stock).toBe(true);
     expect(result.request.variants[0]).toMatchObject({
-      id: "variant-1",
+      variant_id: "variant-1",
       cost: 36.25,
       default_price: 72.5,
       sku: "CAFE-250",
       stores: [{ store_id: "store-1", pricing_type: "FIXED", price: 72.5 }],
     });
     expect(result.request.variants[1]).toMatchObject({
-      id: "variant-2",
+      variant_id: "variant-2",
       cost: 2,
       default_price: 4,
     });
@@ -101,11 +102,68 @@ describe("buildLoyverseItemUpdate", () => {
     ]);
 
     expect(result.request.variants[0]).toMatchObject({
-      id: "variant-3",
+      variant_id: "variant-3",
       cost: 36.25,
       default_price: 72.5,
       default_pricing_type: "FIXED",
       stores: [{ store_id: "store-1", pricing_type: "FIXED", price: 72.5 }],
     });
+  });
+
+  it("preserves composite components while omitting component-derived cost fields", () => {
+    const compositeMetadata = {
+      id: "00000000-0000-4000-8000-000000000101",
+      item_name: "Pantry trio",
+      is_composite: true,
+      components: [
+        { variant_id: "00000000-0000-4000-8000-000000000102", quantity: 1 },
+        { variant_id: "00000000-0000-4000-8000-000000000103", quantity: 2 },
+      ],
+      variants: [
+        {
+          variant_id: "00000000-0000-4000-8000-000000000104",
+          cost: 5.25,
+          purchase_cost: 5,
+          default_pricing_type: "FIXED",
+          default_price: 8,
+          stores: [{ store_id: "store-test", pricing_type: "FIXED", price: 8 }],
+        },
+      ],
+    };
+
+    const result = buildLoyverseItemUpdate(
+      [
+        {
+          catalogItemId: "local-composite",
+          loyverseItemId: compositeMetadata.id,
+          loyverseVariantId: compositeMetadata.variants[0].variant_id,
+          loyverseMetadata: {
+            id: compositeMetadata.id,
+            item_name: compositeMetadata.item_name,
+            variants: compositeMetadata.variants,
+          },
+          vesCost: "190.00",
+          vesPrice: "290.00",
+        },
+      ],
+      loyverseItemSchema.parse(compositeMetadata),
+    );
+
+    expect(result.request).toMatchObject({
+      id: compositeMetadata.id,
+      is_composite: true,
+      components: compositeMetadata.components,
+      variants: [
+        {
+          variant_id: compositeMetadata.variants[0].variant_id,
+          default_pricing_type: "FIXED",
+          default_price: 290,
+          stores: [{ store_id: "store-test", pricing_type: "FIXED", price: 290 }],
+        },
+      ],
+    });
+    expect(result.request.variants[0]).not.toHaveProperty("id");
+    expect(result.request.variants[0]).not.toHaveProperty("cost");
+    expect(result.request.variants[0]).not.toHaveProperty("purchase_cost");
   });
 });

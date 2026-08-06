@@ -12,6 +12,7 @@ vi.mock("./client", () => ({
 
 import {
   applyCategoryMarkup,
+  getLastSyncedValues,
   listCatalogItemViews,
   upsertImportedCatalogItems,
 } from "./repositories";
@@ -149,6 +150,39 @@ describe("applyCategoryMarkup", () => {
       },
     );
     expect(mocks.upsert.mock.calls[0]?.[0][0]).not.toHaveProperty("category_markup_locked");
+  });
+
+  it("searches completed run history and normalizes runtime numeric amounts", async () => {
+    const runsOrder = vi.fn().mockResolvedValue({
+      data: [
+        { id: "run-new", created_at: "2026-08-06T00:00:00.000Z" },
+        { id: "run-old", created_at: "2026-08-01T00:00:00.000Z" },
+      ],
+      error: null,
+    });
+    const runsIn = vi.fn().mockReturnValue({ order: runsOrder });
+    const runsSelect = vi.fn().mockReturnValue({ in: runsIn });
+    const itemsEq = vi.fn().mockResolvedValue({
+      data: [
+        {
+          catalog_item_id: "catalog-1",
+          usd_cost: 1,
+          usd_price: 2,
+          sync_run_id: "run-new",
+        },
+      ],
+      error: null,
+    });
+    const itemsIn = vi.fn().mockReturnValue({ eq: itemsEq });
+    const itemsSelect = vi.fn().mockReturnValue({ in: itemsIn });
+    mocks.from
+      .mockReturnValueOnce({ select: runsSelect })
+      .mockReturnValueOnce({ select: itemsSelect });
+
+    await expect(getLastSyncedValues()).resolves.toEqual(
+      new Map([["catalog-1", { usdCost: "1.00", usdPrice: "2.00" }]]),
+    );
+    expect(runsOrder).toHaveBeenCalledWith("created_at", { ascending: false });
   });
 
   it("identifies an undeployed category-markup RPC without blaming the margin", async () => {

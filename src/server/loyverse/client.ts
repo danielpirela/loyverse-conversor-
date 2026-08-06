@@ -50,7 +50,7 @@ function readLoyverseToken(): string {
   return token;
 }
 
-async function readJsonBody(response: Response): Promise<unknown | null> {
+async function readJsonBody(response: Response, tolerateInvalid = false): Promise<unknown | null> {
   const body = await response.text();
 
   if (body.trim().length === 0) {
@@ -60,11 +60,56 @@ async function readJsonBody(response: Response): Promise<unknown | null> {
   try {
     return JSON.parse(body) as unknown;
   } catch {
+    if (tolerateInvalid) {
+      return null;
+    }
+
     throw new LoyverseApiError({
       message: "Loyverse devolvió un formato de respuesta no compatible.",
       retryable: false,
     });
   }
+}
+
+function getLoyverseValidationMessage(payload: unknown): string | null {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+
+  const errors = (payload as Record<string, unknown>).errors;
+  if (!Array.isArray(errors) || errors.length === 0) {
+    return null;
+  }
+
+  const first = errors[0];
+  if (first === null || typeof first !== "object" || Array.isArray(first)) {
+    return null;
+  }
+
+  const error = first as Record<string, unknown>;
+  const details =
+    typeof error.details === "string"
+      ? Array.from(error.details, (character) => {
+          const code = character.charCodeAt(0);
+          return code < 32 || code === 127 ? " " : character;
+        })
+          .join("")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 240)
+      : "";
+  const field =
+    typeof error.field === "string" &&
+    error.field.length <= 80 &&
+    /^[A-Za-z0-9_.[\]-]+$/.test(error.field)
+      ? error.field
+      : "";
+
+  if (details.length === 0) {
+    return null;
+  }
+
+  return `Loyverse rechazó la actualización del producto: ${details}${field ? ` (${field})` : ""}.`;
 }
 
 export class HttpLoyverseGateway implements LoyverseGateway {
@@ -110,7 +155,11 @@ export class HttpLoyverseGateway implements LoyverseGateway {
       url.searchParams.set("limit", "250");
       if (cursor) url.searchParams.set("cursor", cursor);
 
-      const page = await this.request(url.toString(), { method: "GET" }, loyverseCategoriesPageSchema);
+      const page = await this.request(
+        url.toString(),
+        { method: "GET" },
+        loyverseCategoriesPageSchema,
+      );
       for (const category of page.categories) {
         map.set(category.id, category.name);
       }
@@ -142,19 +191,21 @@ export class HttpLoyverseGateway implements LoyverseGateway {
       });
     }
 
+    const payload = await readJsonBody(response, !response.ok);
+
     if (!response.ok) {
       throw new LoyverseApiError({
         message:
           response.status === 429
             ? "Loyverse aplicó un límite temporal de solicitudes. Espere antes de volver a intentarlo."
-            : "Loyverse rechazó la actualización del producto.",
+            : (getLoyverseValidationMessage(payload) ??
+              "Loyverse rechazó la actualización del producto."),
         status: response.status,
         retryable: response.status === 429 || response.status >= 500,
         unknownRemoteState: init.method !== "GET" && response.status >= 500,
       });
     }
 
-    const payload = await readJsonBody(response);
     const parsed = schema.safeParse(payload);
 
     if (!parsed.success) {
