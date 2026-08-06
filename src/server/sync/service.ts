@@ -2,12 +2,12 @@ import { calculateVesAmount, PricingValidationError } from "../../domain/pricing
 import type { SyncProgress } from "../../shared/contracts";
 import { ServerError } from "../errors";
 import { createLoyverseGateway, LoyverseApiError, type LoyverseGateway } from "../loyverse/client";
-import type { LoyverseItem } from "../loyverse/schemas";
 import {
   buildLoyverseItemUpdate,
   LoyverseMappingError,
   type SyncableCatalogItem,
 } from "../loyverse/mapping";
+import type { LoyverseItem } from "../loyverse/schemas";
 import type { Json } from "../supabase/database.types";
 import {
   type CatalogItemRecord,
@@ -213,23 +213,22 @@ export async function beginCatalogSync(input: {
 
   const lastSyncedValues = await getLastSyncedValues();
   const lastCompletedRun = await findLastCompletedSyncRun();
-  const rateChanged =
-    lastCompletedRun !== null && lastCompletedRun.rateSnapshot !== rate.usdToVes;
+  const rateChanged = lastCompletedRun !== null && lastCompletedRun.rateSnapshot !== rate.usdToVes;
 
-  const plans = catalogItems.map((catalogItem) => {
+  const plans = catalogItems.flatMap((catalogItem) => {
     const plan = planCatalogItem(catalogItem, rate.usdToVes);
 
     if (plan.outcome !== "pending") {
-      return plan;
+      return [];
     }
 
     if (rateChanged) {
-      return plan;
+      return [plan];
     }
 
     const lastValues = lastSyncedValues.get(catalogItem.id);
     if (!lastValues) {
-      return plan;
+      return [plan];
     }
 
     const currentCost = String(catalogItem.usdCost ?? "");
@@ -241,15 +240,10 @@ export async function beginCatalogSync(input: {
     const priceChanged = currentPrice !== lastPrice;
 
     if (!costChanged && !priceChanged) {
-      return {
-        catalogItem: plan.catalogItem,
-        outcome: "skipped" as const,
-        vesCost: plan.vesCost,
-        vesPrice: plan.vesPrice,
-      };
+      return [];
     }
 
-    return plan;
+    return [plan];
   });
 
   const readyItems = plans.filter((plan) => plan.outcome === "pending");
@@ -321,13 +315,7 @@ export async function processNextCatalogSyncStep(
       );
       const syncableItems = toSyncableCatalogItems(claimedItems, catalogItems);
 
-      let currentItem: LoyverseItem | undefined;
-      try {
-        currentItem = await gateway.getItem(syncableItems[0].loyverseItemId);
-      } catch {
-        currentItem = undefined;
-      }
-
+      const currentItem: LoyverseItem = await gateway.getItem(syncableItems[0].loyverseItemId);
       const update = buildLoyverseItemUpdate(syncableItems, currentItem);
 
       await respectLoyversePacing(run.lastRequestAt);

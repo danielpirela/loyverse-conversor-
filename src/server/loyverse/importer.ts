@@ -1,5 +1,8 @@
+import Decimal from "decimal.js";
+
+import { parseUsdAmount } from "../../domain/pricing/money";
 import type { Json } from "../supabase/database.types";
-import type { CatalogImportRecord } from "../supabase/repositories";
+import type { CatalogImportRecord, CatalogItemRecord } from "../supabase/repositories";
 import { createLoyverseGateway, type LoyverseGateway } from "./client";
 import {
   jsonValueSchema,
@@ -28,22 +31,116 @@ function toStoredJson(item: ParsedLoyverseItem): Json {
   return jsonValueSchema.parse(stripped) as Json;
 }
 
-function getVariantPrice(variant: LoyverseItem["variants"][number]): number | null {
-  if (typeof variant.default_price === "number") {
-    return variant.default_price;
+function normalizeRemoteUsdAmount(value: unknown): string | null {
+  if (
+    (typeof value !== "string" && typeof value !== "number") ||
+    (typeof value === "number" && !Number.isFinite(value))
+  ) {
+    return null;
+  }
+
+  try {
+    const decimal = new Decimal(value);
+    if (!decimal.isFinite() || decimal.isNegative()) {
+      return null;
+    }
+
+    return parseUsdAmount(decimal.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)).value;
+  } catch {
+    return null;
+  }
+}
+
+function getVariantCost(variant: LoyverseItem["variants"][number]): string | null {
+  return normalizeRemoteUsdAmount(variant.cost) ?? normalizeRemoteUsdAmount(variant.purchase_cost);
+}
+
+function getVariantPrice(variant: LoyverseItem["variants"][number]): string | null {
+  if (variant.default_pricing_type !== "VARIABLE") {
+    const defaultPrice = normalizeRemoteUsdAmount(variant.default_price);
+    if (defaultPrice !== null) {
+      return defaultPrice;
+    }
   }
 
   const stores = Array.isArray(variant.stores) ? variant.stores : [];
   for (const store of stores) {
-    if (typeof (store as Record<string, unknown>).price === "number") {
-      return (store as Record<string, unknown>).price as number;
+    const candidate = store as Record<string, unknown>;
+    if (candidate.pricing_type !== "FIXED") {
+      continue;
+    }
+
+    const price = normalizeRemoteUsdAmount(candidate.price);
+    if (price !== null) {
+      return price;
     }
   }
 
   return null;
 }
 
-function normalizeItem(item: LoyverseItem, categoryName?: string): CatalogImportRecord[] {
+function buildVariantCostMap(items: readonly LoyverseItem[]): Map<string, string | null> {
+  const variants = new Map<
+    string,
+    { item: LoyverseItem; variant: LoyverseItem["variants"][number] }
+  >();
+  for (const item of items) {
+    for (const variant of item.variants) {
+      variants.set(variant.id, { item, variant });
+    }
+  }
+
+  const costs = new Map<string, string | null>();
+  const resolveCost = (variantId: string, ancestors: ReadonlySet<string>): string | null => {
+    if (costs.has(variantId)) {
+      return costs.get(variantId) ?? null;
+    }
+
+    const entry = variants.get(variantId);
+    if (!entry || ancestors.has(variantId)) {
+      return null;
+    }
+
+    if (entry.item.is_composite !== true) {
+      const cost = getVariantCost(entry.variant);
+      costs.set(variantId, cost);
+      return cost;
+    }
+
+    if (!entry.item.components || entry.item.components.length === 0) {
+      costs.set(variantId, null);
+      return null;
+    }
+
+    const nextAncestors = new Set(ancestors).add(variantId);
+    let total = new Decimal(0);
+    for (const component of entry.item.components) {
+      const componentCost = resolveCost(component.variant_id, nextAncestors);
+      if (componentCost === null) {
+        costs.set(variantId, null);
+        return null;
+      }
+
+      total = total.add(new Decimal(componentCost).mul(component.quantity));
+    }
+
+    const cost = normalizeRemoteUsdAmount(total.toString());
+    costs.set(variantId, cost);
+    return cost;
+  };
+
+  for (const variantId of variants.keys()) {
+    resolveCost(variantId, new Set());
+  }
+
+  return costs;
+}
+
+function normalizeItem(
+  item: LoyverseItem,
+  variantCosts: ReadonlyMap<string, string | null>,
+  categoryName?: string,
+): CatalogImportRecord[] {
   const metadata = toStoredJson(item) as Record<string, unknown>;
   if (categoryName) {
     metadata.category = categoryName;
@@ -55,15 +152,68 @@ function normalizeItem(item: LoyverseItem, categoryName?: string): CatalogImport
     productName: item.item_name,
     variantName: getVariantName(variant),
     loyverseMetadata: metadata as Json,
-    usdCost: typeof variant.cost === "number" ? String(variant.cost) : null,
-    usdPrice: getVariantPrice(variant) !== null ? String(getVariantPrice(variant)) : null,
+    usdCost: variantCosts.get(variant.id) ?? null,
+    usdPrice: getVariantPrice(variant),
   }));
+}
+
+type ExistingCatalogImportRecord = Pick<
+  CatalogItemRecord,
+  | "loyverseItemId"
+  | "loyverseVariantId"
+  | "productName"
+  | "variantName"
+  | "loyverseMetadata"
+  | "usdCost"
+  | "usdPrice"
+>;
+
+function catalogRecordKey(record: { loyverseItemId: string; loyverseVariantId: string }): string {
+  return `${record.loyverseItemId}\u0000${record.loyverseVariantId}`;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(",")}}`;
+  }
+
+  return JSON.stringify(value);
+}
+
+export function selectChangedCatalogRecords(
+  imported: readonly CatalogImportRecord[],
+  existing: readonly ExistingCatalogImportRecord[],
+): CatalogImportRecord[] {
+  const existingByKey = new Map(existing.map((record) => [catalogRecordKey(record), record]));
+
+  return imported.filter((record) => {
+    const current = existingByKey.get(catalogRecordKey(record));
+    if (!current) {
+      return true;
+    }
+
+    return (
+      current.productName !== record.productName ||
+      current.variantName !== record.variantName ||
+      canonicalJson(current.loyverseMetadata) !== canonicalJson(record.loyverseMetadata) ||
+      (current.usdCost === null && record.usdCost != null) ||
+      (current.usdPrice === null && record.usdPrice != null)
+    );
+  });
 }
 
 export async function importExistingLoyverseCatalog(
   gateway: LoyverseGateway = createLoyverseGateway(),
 ): Promise<ImportedCatalogBatch> {
   const records: CatalogImportRecord[] = [];
+  const items: { item: LoyverseItem; categoryName?: string }[] = [];
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
   let pagesRead = 0;
@@ -93,7 +243,7 @@ export async function importExistingLoyverseCatalog(
       const categoryName =
         typeof item.category_id === "string" ? categories.get(item.category_id) : undefined;
 
-      records.push(...normalizeItem(item, categoryName));
+      items.push({ item, categoryName });
     }
 
     const nextCursor = page.cursor ?? undefined;
@@ -107,6 +257,11 @@ export async function importExistingLoyverseCatalog(
 
     cursor = nextCursor;
   } while (cursor);
+
+  const variantCosts = buildVariantCostMap(items.map(({ item }) => item));
+  for (const entry of items) {
+    records.push(...normalizeItem(entry.item, variantCosts, entry.categoryName));
+  }
 
   return {
     records,
