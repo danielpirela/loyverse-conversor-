@@ -1,6 +1,11 @@
 import { parseVesAmount } from "../../domain/pricing/money";
 import { ServerError } from "../errors";
-import { type LoyverseItem, type LoyverseItemUpdate, loyverseItemSchema, loyverseItemUpdateSchema } from "./schemas";
+import {
+  type LoyverseItem,
+  type LoyverseItemUpdate,
+  loyverseItemSchema,
+  loyverseItemUpdateSchema,
+} from "./schemas";
 
 export interface SyncableCatalogItem {
   catalogItemId: string;
@@ -44,15 +49,18 @@ export function buildLoyverseItemUpdate(
     throw new LoyverseMappingError("No hay variantes para actualizar.");
   }
 
-  const item = currentLoyverseItem ?? ((): LoyverseItem => {
-    const parsed = loyverseItemSchema.safeParse(records[0].loyverseMetadata);
-    if (!parsed.success) {
-      throw new LoyverseMappingError(
-        "Los metadatos importados no permiten actualizar este producto de forma segura.",
-      );
-    }
-    return parsed.data;
-  })();
+  const item =
+    currentLoyverseItem ??
+    ((): LoyverseItem => {
+      const parsed = loyverseItemSchema.safeParse(records[0].loyverseMetadata);
+      if (!parsed.success) {
+        throw new LoyverseMappingError(
+          "Los metadatos importados no permiten actualizar este producto de forma segura.",
+        );
+      }
+      return parsed.data;
+    })();
+  const isComposite = item.is_composite === true;
   const variantsToUpdate = new Map<string, SyncableCatalogItem>();
 
   for (const record of records) {
@@ -71,9 +79,17 @@ export function buildLoyverseItemUpdate(
 
   const foundVariantIds = new Set<string>();
   const variants = item.variants.map((variant: LoyverseItem["variants"][number]) => {
+    const { id, ...variantWithoutInternalId } = variant;
+    const variantId =
+      typeof variant.variant_id === "string" && variant.variant_id.length > 0
+        ? variant.variant_id
+        : id;
+    const requestVariant = isComposite
+      ? (({ cost: _cost, purchase_cost: _purchaseCost, ...rest }) => rest)(variantWithoutInternalId)
+      : variantWithoutInternalId;
     const update = variantsToUpdate.get(variant.id);
     if (!update) {
-      return variant;
+      return { ...requestVariant, variant_id: variantId };
     }
 
     foundVariantIds.add(variant.id);
@@ -82,9 +98,7 @@ export function buildLoyverseItemUpdate(
     const vesPrice = toLoyverseMoney(update.vesPrice);
 
     const pricingType =
-      typeof variant.default_pricing_type === "string"
-        ? variant.default_pricing_type
-        : "VARIABLE";
+      typeof variant.default_pricing_type === "string" ? variant.default_pricing_type : "VARIABLE";
 
     const stores = Array.isArray(variant.stores) ? [...variant.stores] : [];
 
@@ -114,9 +128,10 @@ export function buildLoyverseItemUpdate(
     }
 
     return {
-      ...variant,
+      ...requestVariant,
+      variant_id: variantId,
       default_pricing_type: "FIXED",
-      cost: vesCost,
+      ...(isComposite ? {} : { cost: vesCost }),
       default_price: vesPrice,
       stores: updatedStores,
     };

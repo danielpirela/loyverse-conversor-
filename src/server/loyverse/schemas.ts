@@ -50,15 +50,25 @@ export const loyverseVariantSchema = z.preprocess(
     .object({
       id: z.string().trim().min(1),
       cost: z.preprocess(normalizeOptionalMoney, remoteMoneySchema.optional()),
+      purchase_cost: z.preprocess(normalizeOptionalMoney, remoteMoneySchema.optional()),
       default_price: z.preprocess(normalizeOptionalMoney, remoteMoneySchema.optional()),
     })
     .catchall(jsonValueSchema),
 );
 
+export const loyverseComponentSchema = z
+  .object({
+    variant_id: z.string().trim().min(1),
+    quantity: z.number().finite().positive(),
+  })
+  .catchall(jsonValueSchema);
+
 export const loyverseItemSchema = z
   .object({
     id: z.string().trim().min(1),
     item_name: z.string().trim().min(1),
+    is_composite: z.boolean().optional(),
+    components: z.array(loyverseComponentSchema).optional(),
     variants: z.array(loyverseVariantSchema),
   })
   .catchall(jsonValueSchema);
@@ -70,23 +80,47 @@ export const loyverseItemsPageSchema = z
   })
   .passthrough();
 
+const loyverseItemUpdateVariantSchema = z
+  .object({
+    variant_id: z.string().trim().min(1),
+    cost: z.number().finite().nonnegative().optional(),
+    purchase_cost: z.number().finite().nonnegative().optional(),
+    default_price: z.number().finite().nonnegative().optional(),
+  })
+  .catchall(jsonValueSchema);
+
 export const loyverseItemUpdateSchema = z
   .object({
     id: z.string().trim().min(1),
     item_name: z.string().trim().min(1),
-    variants: z
-      .array(
-        z
-          .object({
-            id: z.string().trim().min(1),
-            cost: z.number().finite().nonnegative(),
-            default_price: z.number().finite().nonnegative(),
-          })
-          .catchall(jsonValueSchema),
-      )
-      .min(1),
+    is_composite: z.boolean().optional(),
+    components: z.array(loyverseComponentSchema).optional(),
+    variants: z.array(loyverseItemUpdateVariantSchema).min(1),
   })
-  .catchall(jsonValueSchema);
+  .catchall(jsonValueSchema)
+  .superRefine((item, context) => {
+    if (item.is_composite !== true) {
+      return;
+    }
+
+    if (!item.components || item.components.length === 0) {
+      context.addIssue({
+        code: "custom",
+        message: "Composite items must preserve their components.",
+        path: ["components"],
+      });
+    }
+
+    item.variants.forEach((variant, index) => {
+      if (Object.hasOwn(variant, "cost") || Object.hasOwn(variant, "purchase_cost")) {
+        context.addIssue({
+          code: "custom",
+          message: "Composite item costs are derived from their components.",
+          path: ["variants", index, "cost"],
+        });
+      }
+    });
+  });
 
 export const loyverseUpdateResponseSchema = z.union([
   z.null(),

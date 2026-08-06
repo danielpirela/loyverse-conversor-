@@ -647,6 +647,33 @@
     padding: 0 10px;
   }
 
+  .shelf-label-pdf-button {
+    gap: 7px;
+  }
+
+  .shelf-label-pdf-button svg {
+    flex: 0 0 auto;
+  }
+
+  .catalog-label-export-status {
+    width: 100%;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-label-export-status--warning {
+    color: var(--color-hold);
+    font-weight: 650;
+  }
+
+  .catalog-label-export-status--error {
+    color: var(--color-failure);
+    font-weight: 650;
+  }
+
   .catalog-ledger {
     width: 100%;
     border-collapse: collapse;
@@ -1568,7 +1595,7 @@
 
   .catalog-panel .catalog-tools {
     display: grid;
-    grid-template-columns: minmax(260px, 1fr) auto auto 44px;
+    grid-template-columns: minmax(260px, 1fr) auto auto auto 44px;
     align-items: center;
     flex: 1 1 720px;
     gap: 8px;
@@ -1896,7 +1923,7 @@
 @media (min-width: 640px) and (max-width: 1199px) {
   .catalog-tools {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 48px;
     align-items: stretch;
     gap: 8px;
   }

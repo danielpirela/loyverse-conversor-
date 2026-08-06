@@ -8,9 +8,10 @@ BCV USD-to-VES prices, and synchronizing approved VES values to Loyverse.
 - Stores editable USD cost and price values locally.
 - Stores one BCV rate per calendar day and previews VES amounts in the browser.
 - Uses decimal math for USD x rate and rounds VES half-up to two decimal places.
-- Imports existing Loyverse item and variant identifiers with paginated `GET /items`.
-- Does not invent USD values during import. Every imported variant remains blocked
-  from synchronization until its USD cost and price are saved.
+- Reads existing Loyverse items with paginated `GET /items`, but persists and reports
+  only new variants, changed metadata, or safe fills for empty local USD values.
+- Imports valid cost and fixed-price values only into empty local USD fields. Composite
+  cost is derived only when every component cost and quantity is available.
 - Runs one Loyverse item update at a time with a 1.25 second minimum interval.
 - Records a rate snapshot, calculated values, idempotency key, request context,
   and an outcome for every catalog variant.
@@ -112,6 +113,7 @@ pnpm test
 pnpm build
 ```
 
-Unit tests cover decimal parsing, half-up rounding, and safe Loyverse update
-mapping. They do not call Loyverse. A local Supabase/Docker runtime is only
-needed to run the migration-backed dashboard end to end.
+Unit tests cover decimal parsing, half-up rounding, incremental catalog selection,
+composite cost derivation, and safe Loyverse update mapping. They do not call
+Loyverse. A local Supabase/Docker runtime is only needed to run the
+migration-backed dashboard end to end.
