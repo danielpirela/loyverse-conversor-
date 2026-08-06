@@ -1,4 +1,4 @@
-import { LockKeyhole, LockKeyholeOpen, Search, SlidersHorizontal } from "lucide-react";
+import { LockKeyhole, LockKeyholeOpen, Printer, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
@@ -34,6 +34,11 @@ interface CatalogTableProps {
   onSave: (itemId: string) => void;
   onImport: () => void;
   onOpenCategoryMarkup: () => void;
+  canExportShelfLabels: boolean;
+  isShelfLabelPdfExporting: boolean;
+  shelfLabelPdfStatus: string;
+  shelfLabelPdfStatusTone: "default" | "warning" | "error";
+  onExportShelfLabels: () => void;
   applyingCategoryMarkup: string | null;
   isImporting: boolean;
 }
@@ -117,6 +122,11 @@ export function CatalogTable({
   onSave,
   onImport,
   onOpenCategoryMarkup,
+  canExportShelfLabels,
+  isShelfLabelPdfExporting,
+  shelfLabelPdfStatus,
+  shelfLabelPdfStatusTone,
+  onExportShelfLabels,
   applyingCategoryMarkup,
   isImporting,
 }: CatalogTableProps) {
@@ -293,6 +303,26 @@ export function CatalogTable({
             Margen por categoría
           </button>
           <button
+            aria-busy={isShelfLabelPdfExporting || undefined}
+            aria-describedby="shelf-label-pdf-status"
+            className={`button button--secondary shelf-label-pdf-button${isShelfLabelPdfExporting ? " button--loading" : ""}`}
+            type="button"
+            disabled={!canExportShelfLabels || isShelfLabelPdfExporting}
+            onClick={onExportShelfLabels}
+          >
+            {isShelfLabelPdfExporting ? (
+              <>
+                <span className="button-spinner" aria-hidden="true" />
+                <span>Generando etiquetas…</span>
+              </>
+            ) : (
+              <>
+                <Printer aria-hidden="true" size={16} />
+                <span>Imprimir etiqueta</span>
+              </>
+            )}
+          </button>
+          <button
             aria-expanded={showFilters}
             aria-label={showFilters ? "Esconder filtros" : "Mostrar filtros"}
             className="button button--icon"
@@ -303,6 +333,14 @@ export function CatalogTable({
             <SlidersHorizontal size={16} />
           </button>
         </div>
+        <p
+          aria-live={shelfLabelPdfStatusTone === "error" ? undefined : "polite"}
+          className={`catalog-label-export-status catalog-label-export-status--${shelfLabelPdfStatusTone}`}
+          id="shelf-label-pdf-status"
+          role={shelfLabelPdfStatusTone === "error" ? "alert" : "status"}
+        >
+          {shelfLabelPdfStatus}
+        </p>
       </header>
 
       <div
