@@ -451,58 +451,45 @@ export async function fillNullCatalogPrices(records: CatalogImportRecord[]): Pro
 export async function getLastSyncedValues(): Promise<
   Map<string, { usdCost: string; usdPrice: string }>
 > {
-  const { data: runs, error: runsError } = await getSupabaseAdmin()
-    .from("sync_runs")
-    .select("id, created_at")
-    .in("status", ["completed", "completed_with_errors"])
-    .order("created_at", { ascending: false });
+  const pageSize = 1_000;
+  const values = new Map<string, { usdCost: string; usdPrice: string }>();
+  let offset = 0;
+  let totalRows: number | null = null;
 
-  if (runsError) {
-    throw databaseFailure("No se pudo consultar sincronizaciones anteriores.");
-  }
+  for (;;) {
+    const { data, error, count } = await getSupabaseAdmin()
+      .from("sync_run_items")
+      .select("catalog_item_id, usd_cost, usd_price, completed_at, id, sync_runs!inner(status)", {
+        count: "exact",
+      })
+      .eq("outcome", "succeeded")
+      .in("sync_runs.status", ["completed", "completed_with_errors"])
+      .order("completed_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
 
-  if (!runs || runs.length === 0) {
-    return new Map();
-  }
+    if (error) {
+      throw databaseFailure("No se pudo consultar los valores de sincronizaciones anteriores.");
+    }
 
-  const runIds = runs.map((r) => r.id);
+    const rows = data ?? [];
+    totalRows ??= count;
 
-  const { data: items, error: itemsError } = await getSupabaseAdmin()
-    .from("sync_run_items")
-    .select("catalog_item_id, usd_cost, usd_price, sync_run_id")
-    .in("sync_run_id", runIds)
-    .eq("outcome", "succeeded");
+    for (const row of rows) {
+      if (values.has(row.catalog_item_id)) continue;
 
-  if (itemsError) {
-    throw databaseFailure("No se pudo consultar los valores de sincronizaciones anteriores.");
-  }
+      const usdCost = normalizeDatabaseUsdAmount(row.usd_cost);
+      const usdPrice = normalizeDatabaseUsdAmount(row.usd_price);
+      if (usdCost === null || usdPrice === null) continue;
 
-  const runCreatedAt = new Map(runs.map((r) => [r.id, r.created_at]));
-  const map = new Map<string, { usdCost: string; usdPrice: string; createdAt: string }>();
+      values.set(row.catalog_item_id, { usdCost, usdPrice });
+    }
 
-  for (const row of items ?? []) {
-    const usdCost = normalizeDatabaseUsdAmount(row.usd_cost);
-    const usdPrice = normalizeDatabaseUsdAmount(row.usd_price);
-    if (usdCost === null || usdPrice === null) continue;
-
-    const createdAt = runCreatedAt.get(row.sync_run_id) ?? "";
-    const existing = map.get(row.catalog_item_id);
-
-    if (!existing || createdAt > existing.createdAt) {
-      map.set(row.catalog_item_id, {
-        usdCost,
-        usdPrice,
-        createdAt,
-      });
+    offset += rows.length;
+    if (rows.length === 0 || (totalRows !== null ? offset >= totalRows : rows.length < pageSize)) {
+      return values;
     }
   }
-
-  const result = new Map<string, { usdCost: string; usdPrice: string }>();
-  for (const [id, val] of map) {
-    result.set(id, { usdCost: val.usdCost, usdPrice: val.usdPrice });
-  }
-
-  return result;
 }
 
 export async function getLastSyncSummary(): Promise<SyncSummary> {
@@ -519,7 +506,6 @@ export async function getLastSyncSummary(): Promise<SyncSummary> {
   }
 
   let pendingVariants = 0;
-
   for (const row of catalogRows ?? []) {
     const currentCost = normalizeDatabaseUsdAmount(row.usd_cost);
     const currentPrice = normalizeDatabaseUsdAmount(row.usd_price);

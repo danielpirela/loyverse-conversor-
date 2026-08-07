@@ -13,6 +13,7 @@ vi.mock("./client", () => ({
 import {
   applyCategoryMarkup,
   getLastSyncedValues,
+  getLastSyncSummary,
   listCatalogItemViews,
   upsertImportedCatalogItems,
 } from "./repositories";
@@ -152,37 +153,110 @@ describe("applyCategoryMarkup", () => {
     expect(mocks.upsert.mock.calls[0]?.[0][0]).not.toHaveProperty("category_markup_locked");
   });
 
-  it("searches completed run history and normalizes runtime numeric amounts", async () => {
-    const runsOrder = vi.fn().mockResolvedValue({
-      data: [
-        { id: "run-new", created_at: "2026-08-06T00:00:00.000Z" },
-        { id: "run-old", created_at: "2026-08-01T00:00:00.000Z" },
-      ],
-      error: null,
-    });
-    const runsIn = vi.fn().mockReturnValue({ order: runsOrder });
-    const runsSelect = vi.fn().mockReturnValue({ in: runsIn });
-    const itemsEq = vi.fn().mockResolvedValue({
-      data: [
-        {
-          catalog_item_id: "catalog-1",
-          usd_cost: 1,
-          usd_price: 2,
-          sync_run_id: "run-new",
-        },
-      ],
-      error: null,
-    });
-    const itemsIn = vi.fn().mockReturnValue({ eq: itemsEq });
-    const itemsSelect = vi.fn().mockReturnValue({ in: itemsIn });
-    mocks.from
-      .mockReturnValueOnce({ select: runsSelect })
-      .mockReturnValueOnce({ select: itemsSelect });
-
-    await expect(getLastSyncedValues()).resolves.toEqual(
-      new Map([["catalog-1", { usdCost: "1.00", usdPrice: "2.00" }]]),
+  it("reconciles all 11 accepted variants when the row cap initially exposes only 2", async () => {
+    const acceptedRows = Array.from({ length: 11 }, (_, index) => ({
+      catalog_item_id: `catalog-${index + 1}`,
+      completed_at: `2026-08-06T00:00:${String(11 - index).padStart(2, "0")}.000Z`,
+      id: `sync-item-${index + 1}`,
+      sync_runs: { status: "completed" },
+      usd_cost: index + 1,
+      usd_price: index + 2,
+    }));
+    const range = vi.fn().mockImplementation((from: number) =>
+      Promise.resolve({
+        data: acceptedRows.slice(from, from + 2),
+        error: null,
+        count: acceptedRows.length,
+      }),
     );
-    expect(runsOrder).toHaveBeenCalledWith("created_at", { ascending: false });
+    const orderById = vi.fn().mockReturnValue({ range });
+    const orderByCompletedAt = vi.fn().mockReturnValue({ order: orderById });
+    const completedRunStatus = vi.fn().mockReturnValue({ order: orderByCompletedAt });
+    const succeededOutcome = vi.fn().mockReturnValue({ in: completedRunStatus });
+    const select = vi.fn().mockReturnValue({ eq: succeededOutcome });
+    mocks.from.mockReturnValue({ select });
+
+    const values = await getLastSyncedValues();
+
+    expect(values).toHaveLength(11);
+    expect(values.get("catalog-1")).toEqual({ usdCost: "1.00", usdPrice: "2.00" });
+    expect(values.get("catalog-11")).toEqual({ usdCost: "11.00", usdPrice: "12.00" });
+    expect(values.has("catalog-failed")).toBe(false);
+    expect(range.mock.calls.map(([from, to]) => [from, to])).toEqual([
+      [0, 999],
+      [2, 1001],
+      [4, 1003],
+      [6, 1005],
+      [8, 1007],
+      [10, 1009],
+    ]);
+    expect(succeededOutcome).toHaveBeenCalledWith("outcome", "succeeded");
+    expect(completedRunStatus).toHaveBeenCalledWith("sync_runs.status", [
+      "completed",
+      "completed_with_errors",
+    ]);
+    expect(orderByCompletedAt).toHaveBeenCalledWith("completed_at", {
+      ascending: false,
+      nullsFirst: false,
+    });
+    expect(orderById).toHaveBeenCalledWith("id", { ascending: false });
+  });
+
+  it("keeps only variants without a confirmed success pending", async () => {
+    const acceptedRows = Array.from({ length: 11 }, (_, index) => ({
+      catalog_item_id: `catalog-${index + 1}`,
+      completed_at: `2026-08-06T00:00:${String(11 - index).padStart(2, "0")}.000Z`,
+      id: `sync-item-${index + 1}`,
+      sync_runs: { status: "completed" },
+      usd_cost: index + 1,
+      usd_price: index + 2,
+    }));
+
+    const lastRunMaybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    const lastRunLimit = vi.fn().mockReturnValue({ maybeSingle: lastRunMaybeSingle });
+    const lastRunOrder = vi.fn().mockReturnValue({ limit: lastRunLimit });
+    const lastRunStatus = vi.fn().mockReturnValue({ order: lastRunOrder });
+    const lastRunSelect = vi.fn().mockReturnValue({ in: lastRunStatus });
+
+    const succeededIds = vi.fn().mockResolvedValue({
+      data: acceptedRows.map((row) => ({ catalog_item_id: row.catalog_item_id })),
+      error: null,
+    });
+    const succeededIdsSelect = vi.fn().mockReturnValue({ eq: succeededIds });
+
+    const historyRange = vi.fn().mockResolvedValue({
+      data: acceptedRows,
+      error: null,
+      count: acceptedRows.length,
+    });
+    const historyOrderById = vi.fn().mockReturnValue({ range: historyRange });
+    const historyOrderByCompletedAt = vi.fn().mockReturnValue({ order: historyOrderById });
+    const historyRunStatus = vi.fn().mockReturnValue({ order: historyOrderByCompletedAt });
+    const historyOutcome = vi.fn().mockReturnValue({ in: historyRunStatus });
+    const historySelect = vi.fn().mockReturnValue({ eq: historyOutcome });
+
+    const catalogRows = [
+      ...acceptedRows.map((row) => ({
+        id: row.catalog_item_id,
+        usd_cost: row.usd_cost,
+        usd_price: row.usd_price,
+      })),
+      { id: "catalog-failed", usd_cost: 20, usd_price: 30 },
+    ];
+    const catalogSelect = vi.fn().mockResolvedValue({ data: catalogRows, error: null });
+
+    mocks.from
+      .mockReturnValueOnce({ select: lastRunSelect })
+      .mockReturnValueOnce({ select: succeededIdsSelect })
+      .mockReturnValueOnce({ select: historySelect })
+      .mockReturnValueOnce({ select: catalogSelect });
+
+    await expect(getLastSyncSummary()).resolves.toEqual({
+      lastRunAt: null,
+      lastRunRateSnapshot: null,
+      publishedVariants: 11,
+      pendingVariants: 1,
+    });
   });
 
   it("identifies an undeployed category-markup RPC without blaming the margin", async () => {
